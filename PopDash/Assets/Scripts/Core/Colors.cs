@@ -3,42 +3,54 @@ using UnityEngine;
 namespace PopDash
 {
     /// <summary>
-    /// 游戏四色循环：红 → 蓝 → 黄 → 绿
+    /// 游戏四色循环（颜色来自 GameTheme，默认霓虹补色）
+    /// 顺序：粉 → 蓝 → 黄 → 绿
     /// </summary>
     public static class GameColors
     {
-        public static readonly Color Red    = new Color(1f,    0f,    0f,    1f); // #FF0000
-        public static readonly Color Blue   = new Color(0f,    0.2f,  1f,    1f); // #0033FF（略调亮，更易辨认）
-        public static readonly Color Yellow = new Color(1f,    0.92f, 0f,    1f); // #FFEB00
-        public static readonly Color Green  = new Color(0f,    0.85f, 0.2f,  1f); // #00D933
+        public static Color Pink   => GameTheme.ActiveBlockColors[0];
+        public static Color Blue   => GameTheme.ActiveBlockColors[1];
+        public static Color Yellow => GameTheme.ActiveBlockColors[2];
+        public static Color Green  => GameTheme.ActiveBlockColors[3];
 
-        public static readonly Color[] Sequence =
-        {
-            Red, Blue, Yellow, Green
-        };
+        // 兼容旧命名（循环第 1 色 = 粉）
+        public static Color Red => Pink;
 
-        public static readonly string[] Names =
-        {
-            "红", "蓝", "黄", "绿"
-        };
+        public static Color[] Sequence => GameTheme.ActiveBlockColors;
 
-        public static readonly string[] HexCodes =
-        {
-            "#FF0000", "#0033FF", "#FFEB00", "#00D933"
-        };
+        public static string[] Names => new[] { "粉", "蓝", "黄", "绿" };
 
-        public static readonly string[] EnglishNames =
-        {
-            "Red", "Blue", "Yellow", "Green"
-        };
+        public static string[] HexCodes => GameTheme.ActiveBlockHexCodes;
 
-        /// <summary>随机取一种颜色（用于生成方块）</summary>
+        public static string[] EnglishNames => new[] { "Pink", "Blue", "Yellow", "Green" };
+
         public static Color GetRandomColor()
         {
-            return Sequence[Random.Range(0, Sequence.Length)];
+            var colors = Sequence;
+            return colors[Random.Range(0, colors.Length)];
         }
 
-        /// <summary>判断两个颜色是否相同（忽略 Alpha 微小差异）</summary>
+        /// <summary>生成方块颜色：偏向当前应点击的颜色，其余为干扰色。</summary>
+        public static Color GetWeightedSpawnColor(Color expectedColor, float expectedWeight = 0.55f)
+        {
+            if (Random.value < expectedWeight)
+                return expectedColor;
+
+            var colors = Sequence;
+            if (colors.Length <= 1)
+                return expectedColor;
+
+            Color pick;
+            var attempts = 0;
+            do
+            {
+                pick = colors[Random.Range(0, colors.Length)];
+                attempts++;
+            } while (ApproximatelyEqual(pick, expectedColor) && attempts < 8);
+
+            return pick;
+        }
+
         public static bool ApproximatelyEqual(Color a, Color b, float threshold = 0.05f)
         {
             return Mathf.Abs(a.r - b.r) < threshold
@@ -46,7 +58,6 @@ namespace PopDash
                 && Mathf.Abs(a.b - b.b) < threshold;
         }
 
-        /// <summary>在 Sequence 中查找颜色索引，找不到返回 -1</summary>
         public static int IndexOf(Color color)
         {
             for (int i = 0; i < Sequence.Length; i++)

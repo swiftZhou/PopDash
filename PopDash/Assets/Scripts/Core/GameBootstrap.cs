@@ -11,6 +11,8 @@ namespace PopDash
 
         private void Awake()
         {
+            GameTheme.ApplyCameraBackground(Camera.main);
+
             EnsureManager<ColorManager>("ColorManager");
             EnsureManager<GameManager>("GameManager");
             EnsureManager<AudioManager>("AudioManager");

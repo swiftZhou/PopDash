@@ -14,6 +14,12 @@ namespace PopDash
         private Coroutine _routine;
         private Vector3 _baseScale = Vector3.one;
 
+        public void Configure(float punchScale, float duration)
+        {
+            this.punchScale = punchScale;
+            this.duration = duration;
+        }
+
         private void Awake()
         {
             _baseScale = transform.localScale;

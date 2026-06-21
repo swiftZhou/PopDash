@@ -8,6 +8,7 @@ namespace PopDash
     [RequireComponent(typeof(SpriteRenderer))]
     [RequireComponent(typeof(BoxCollider2D))]
     [RequireComponent(typeof(BlockFall))]
+    [RequireComponent(typeof(BlockBreath))]
     public class Block : MonoBehaviour
     {
         [Header("爆炸效果（可选）")]
@@ -15,6 +16,7 @@ namespace PopDash
         [SerializeField] private float destroyDelay = 0.15f;
 
         private SpriteRenderer _spriteRenderer;
+        private BlockBreath _breath;
         private bool _isDestroying;
 
         public Color BlockColor { get; private set; }
@@ -22,12 +24,15 @@ namespace PopDash
         private void Awake()
         {
             _spriteRenderer = GetComponent<SpriteRenderer>();
+            _breath = GetComponent<BlockBreath>();
         }
 
         public void Initialize(Color color, float size = 1f, float fallSpeed = 2f)
         {
             BlockColor = color;
-            _spriteRenderer.color = color;
+            var colorIndex = NeonCrystalSprites.IndexOfBlockColor(color);
+            _spriteRenderer.sprite = NeonCrystalSprites.GetCrystalSprite(colorIndex);
+            _spriteRenderer.color = Color.white;
             transform.localScale = Vector3.zero;
 
             if (TryGetComponent(out BlockFall blockFall))
@@ -52,6 +57,7 @@ namespace PopDash
             }
 
             transform.localScale = target;
+            _breath?.Begin(targetSize);
         }
 
         /// <summary>由 TouchInputManager 或 OnMouseDown 调用</summary>
@@ -75,6 +81,7 @@ namespace PopDash
                 return;
 
             _isDestroying = true;
+            _breath?.Stop();
             GetComponent<Collider2D>().enabled = false;
 
             if (TryGetComponent(out BlockFall fall))

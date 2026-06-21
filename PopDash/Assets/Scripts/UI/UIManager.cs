@@ -37,6 +37,9 @@ namespace PopDash
         [SerializeField] private Button soundToggleButton;
 
         private UIScalePunch _scorePunch;
+        private UIScalePunch _hintPunch;
+        private NextColorHintView _nextHintView;
+        private RainbowTextEffect _rainbowText;
         private Coroutine _toastRoutine;
 
         private void Awake()
@@ -67,6 +70,16 @@ namespace PopDash
 
             if (scoreText != null)
                 _scorePunch = scoreText.GetComponent<UIScalePunch>();
+
+            if (nextColorIndicator != null)
+            {
+                var hintRoot = nextColorIndicator.transform.parent;
+                _hintPunch = hintRoot?.GetComponent<UIScalePunch>();
+                _nextHintView = hintRoot?.GetComponent<NextColorHintView>();
+            }
+
+            if (toastText != null)
+                _rainbowText = toastText.GetComponent<RainbowTextEffect>();
 
             if (AudioManager.Instance != null)
             {
@@ -180,8 +193,11 @@ namespace PopDash
             if (scoreText != null)
                 scoreText.text = UITexts.Score(score);
 
-            if (scoreText != null && scoreText.gameObject.activeInHierarchy)
+            if (score > 0 && scoreText != null && scoreText.gameObject.activeInHierarchy)
                 _scorePunch?.Punch();
+
+            if (score > 0 && _hintPunch != null && _hintPunch.gameObject.activeInHierarchy)
+                _hintPunch.Punch();
         }
 
         private void UpdateHighScore(int highScore)
@@ -195,11 +211,24 @@ namespace PopDash
 
         private void UpdateNextColorHint(Color color, string colorName)
         {
+            if (_nextHintView != null)
+            {
+                _nextHintView.SetTarget(color, colorName);
+                return;
+            }
+
             if (nextColorText != null)
-                nextColorText.text = UITexts.NextColor(colorName);
+            {
+                nextColorText.text = colorName.ToUpperInvariant();
+                NeonCrystalUI.SetTextGlowColor(nextColorText, color);
+            }
 
             if (nextColorIndicator != null)
-                nextColorIndicator.color = color;
+            {
+                var index = NeonCrystalSprites.IndexOfBlockColor(color);
+                nextColorIndicator.sprite = NeonCrystalSprites.GetCrystalSprite(index);
+                nextColorIndicator.color = Color.white;
+            }
         }
 
         private void ShowGameOver(int score, int beatPercent, bool isNewHighScore)
@@ -219,15 +248,15 @@ namespace PopDash
 
         private void ShowSpeedUpToast()
         {
-            ShowToast(UITexts.SpeedUp);
+            ShowToast(UITexts.SpeedUp, rainbow: false);
         }
 
         private void ShowPerfectToast()
         {
-            ShowToast(UITexts.Perfect);
+            ShowToast(UITexts.Perfect, rainbow: true);
         }
 
-        private void ShowToast(string message)
+        private void ShowToast(string message, bool rainbow)
         {
             if (toastText == null)
                 return;
@@ -235,16 +264,18 @@ namespace PopDash
             if (_toastRoutine != null)
                 StopCoroutine(_toastRoutine);
 
-            _toastRoutine = StartCoroutine(ToastRoutine(message));
+            _toastRoutine = StartCoroutine(ToastRoutine(message, rainbow));
         }
 
-        private IEnumerator ToastRoutine(string message)
+        private IEnumerator ToastRoutine(string message, bool rainbow)
         {
             toastText.text = message;
             toastText.gameObject.SetActive(true);
+            _rainbowText?.SetEffectActive(rainbow);
 
             yield return new WaitForSeconds(1.2f);
 
+            _rainbowText?.SetEffectActive(false);
             toastText.gameObject.SetActive(false);
             _toastRoutine = null;
         }

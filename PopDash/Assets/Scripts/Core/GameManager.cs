@@ -67,7 +67,12 @@ namespace PopDash
         private void EnsureCameraShake()
         {
             var cam = Camera.main;
-            if (cam != null && cam.GetComponent<CameraShake>() == null)
+            if (cam == null)
+                return;
+
+            GameTheme.ApplyCameraBackground(cam);
+
+            if (cam.GetComponent<CameraShake>() == null)
                 cam.gameObject.AddComponent<CameraShake>();
         }
 
@@ -113,13 +118,16 @@ namespace PopDash
             Score++;
             OnScoreChanged?.Invoke(Score);
 
-            _audio?.PlayCorrectSound(_colorManager.CurrentIndex);
+            _audio?.PlayCorrectSound();
             block.PlayDestroyEffect();
 
             _colorManager.AdvanceSequence();
 
             if (_colorManager.CurrentIndex == 0)
+            {
                 OnCycleComplete?.Invoke();
+                _audio?.PlayCoinSound();
+            }
 
             if (Score % scorePerSpeedTier == 0)
             {

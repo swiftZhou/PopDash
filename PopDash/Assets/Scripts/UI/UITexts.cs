@@ -10,13 +10,15 @@ namespace PopDash
         public static string TapToStart => "TAP TO START";
 
         public static string HowToPlay =>
-            "Tap blocks in order:\nRed → Blue → Yellow → Green";
+            "Tap blocks in order:\nPink → Blue → Yellow → Green";
 
         public static string Score(int value) => $"Score: {value}";
 
         public static string HighScore(int value) => $"Best: {value}";
 
-        public static string NextColor(string colorName) => $"Next: {colorName}";
+        public static string NextLabel => "NEXT";
+
+        public static string NextColor(string colorName) => colorName;
 
         public static string FinalScore(int value) => $"Final Score: {value}";
 

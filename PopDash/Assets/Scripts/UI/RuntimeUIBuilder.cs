@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace PopDash
 {
     /// <summary>
-    /// Builds Canvas UI at runtime: start screen, HUD, game over
+    /// Builds Neon Crystal Canvas UI at runtime.
     /// </summary>
     public static class RuntimeUIBuilder
     {
@@ -14,6 +14,8 @@ namespace PopDash
             var canvasGo = new GameObject("Canvas");
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080, 1920);
@@ -51,30 +53,32 @@ namespace PopDash
 
         private static Button BuildSoundToggle(Transform parent)
         {
-            return CreateButton(parent, "SoundToggleButton", UITexts.SoundOn,
-                new Vector2(380, -60), new Vector2(260, 64), new Color(0.18f, 0.22f, 0.32f, 0.9f),
-                anchorTop: true);
+            return NeonCrystalUI.CreateCapsuleButton(parent, "SoundToggleButton", UITexts.SoundOn,
+                new Vector2(380, -60), new Vector2(260, 64), anchorTop: true);
         }
 
         private static GameObject BuildStartPanel(Transform parent,
             out TextMeshProUGUI bestText, out Button startButton)
         {
-            var panel = CreatePanel(parent, "StartPanel", new Color(0.06f, 0.07f, 0.14f, 0.95f));
+            var panel = NeonCrystalUI.CreateGlassPanel(parent, "StartPanel", transparent: true);
 
-            CreateText(panel.transform, "TitleText", UITexts.GameTitle, 88,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 280),
-                new Color(1f, 0.45f, 0.35f));
+            NeonCrystalUI.StyleText(
+                CreateTextRaw(panel.transform, "TitleText", UITexts.GameTitle, 88,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 280)),
+                88, GameTheme.Primary, titleGlow: true);
 
-            CreateText(panel.transform, "HowToPlayText", UITexts.HowToPlay, 34,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 80),
-                new Color(0.85f, 0.88f, 0.95f));
+            NeonCrystalUI.StyleText(
+                CreateTextRaw(panel.transform, "HowToPlayText", UITexts.HowToPlay, 34,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 80)),
+                34, GameTheme.MutedText);
 
-            bestText = CreateText(panel.transform, "StartBestText", UITexts.HighScore(0), 40,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -20),
-                Color.white);
+            bestText = NeonCrystalUI.StyleText(
+                CreateTextRaw(panel.transform, "StartBestText", UITexts.HighScore(0), 40,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -20)),
+                40, GameTheme.BodyText);
 
-            startButton = CreateButton(panel.transform, "StartButton", UITexts.TapToStart,
-                new Vector2(0, -160), new Vector2(420, 100), new Color(0.25f, 0.75f, 0.45f));
+            startButton = NeonCrystalUI.CreateCapsuleButton(panel.transform, "StartButton", UITexts.TapToStart,
+                new Vector2(0, -160), new Vector2(460, 100));
 
             return panel;
         }
@@ -91,63 +95,146 @@ namespace PopDash
             hudRect.offsetMin = Vector2.zero;
             hudRect.offsetMax = Vector2.zero;
 
-            scoreText = CreateText(hud.transform, "ScoreText", UITexts.Score(0), 52,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -100), Color.white);
+            scoreText = NeonCrystalUI.StyleText(
+                CreateTextRaw(hud.transform, "ScoreText", UITexts.Score(0), 52,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -100)),
+                52, GameTheme.BodyText, titleGlow: true, glowColor: GameTheme.Primary);
             scoreText.gameObject.AddComponent<UIScalePunch>();
-            highScoreText = CreateText(hud.transform, "HighScoreText", UITexts.HighScore(0), 36,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -170), Color.white);
-            nextColorText = CreateText(hud.transform, "NextColorText", UITexts.NextColor(UITexts.ColorName(0)), 40,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -250), Color.white);
 
-            var indicatorGo = new GameObject("NextColorIndicator");
-            indicatorGo.transform.SetParent(hud.transform, false);
-            indicator = indicatorGo.AddComponent<Image>();
-            indicator.color = GameColors.Red;
-            var indicatorRect = indicatorGo.GetComponent<RectTransform>();
-            indicatorRect.anchorMin = new Vector2(0.5f, 1f);
-            indicatorRect.anchorMax = new Vector2(0.5f, 1f);
-            indicatorRect.pivot = new Vector2(0.5f, 1f);
-            indicatorRect.anchoredPosition = new Vector2(0, -320);
-            indicatorRect.sizeDelta = new Vector2(72, 72);
+            highScoreText = NeonCrystalUI.StyleText(
+                CreateTextRaw(hud.transform, "HighScoreText", UITexts.HighScore(0), 36,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -170)),
+                36, GameTheme.MutedText);
 
-            toastText = CreateText(hud.transform, "ToastText", UITexts.SpeedUp, 48,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0),
-                new Color(1f, 0.9f, 0.3f));
+            BuildNextColorHintBox(hud.transform, out nextColorText, out indicator);
+
+            toastText = NeonCrystalUI.StyleText(
+                CreateTextRaw(hud.transform, "ToastText", UITexts.SpeedUp, 48,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0)),
+                48, GameTheme.ToastGold, titleGlow: true);
             toastText.gameObject.SetActive(false);
+            toastText.gameObject.AddComponent<RainbowTextEffect>();
 
             return hud;
+        }
+
+        private static void BuildNextColorHintBox(Transform parent,
+            out TextMeshProUGUI nextColorText, out Image indicator)
+        {
+            var hintBox = new GameObject("NextColorHintBox");
+            hintBox.transform.SetParent(parent, false);
+
+            var boxRect = hintBox.AddComponent<RectTransform>();
+            boxRect.anchorMin = new Vector2(0.5f, 1f);
+            boxRect.anchorMax = new Vector2(0.5f, 1f);
+            boxRect.pivot = new Vector2(0.5f, 1f);
+            boxRect.anchoredPosition = new Vector2(0, -248);
+            boxRect.sizeDelta = new Vector2(420, 118);
+
+            var punch = hintBox.AddComponent<UIScalePunch>();
+            punch.Configure(punchScale: 1.1f, duration: 0.14f);
+
+            var labelText = NeonCrystalUI.StyleText(
+                CreateTextRaw(hintBox.transform, "NextLabel", UITexts.NextLabel, 22,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -4)),
+                22, GameTheme.MutedText);
+            labelText.characterSpacing = 8f;
+
+            var rowGo = new GameObject("Row");
+            rowGo.transform.SetParent(hintBox.transform, false);
+            var rowRect = rowGo.AddComponent<RectTransform>();
+            rowRect.anchorMin = new Vector2(0.5f, 1f);
+            rowRect.anchorMax = new Vector2(0.5f, 1f);
+            rowRect.pivot = new Vector2(0.5f, 1f);
+            rowRect.anchoredPosition = new Vector2(0, -34);
+            rowRect.sizeDelta = new Vector2(360, 80);
+
+            var glowGo = new GameObject("CrystalGlow");
+            glowGo.transform.SetParent(rowGo.transform, false);
+            var glow = glowGo.AddComponent<Image>();
+            glow.sprite = NeonCrystalSprites.ParticleDot;
+            glow.color = new Color(GameColors.Pink.r, GameColors.Pink.g, GameColors.Pink.b, 0.42f);
+            glow.raycastTarget = false;
+            var glowRect = glowGo.GetComponent<RectTransform>();
+            glowRect.anchorMin = new Vector2(0.5f, 0.5f);
+            glowRect.anchorMax = new Vector2(0.5f, 0.5f);
+            glowRect.pivot = new Vector2(0.5f, 0.5f);
+            glowRect.anchoredPosition = new Vector2(-88, 0);
+            glowRect.sizeDelta = new Vector2(110, 110);
+
+            var indicatorGo = new GameObject("NextColorIndicator");
+            indicatorGo.transform.SetParent(rowGo.transform, false);
+            indicator = indicatorGo.AddComponent<Image>();
+            indicator.sprite = NeonCrystalSprites.GetCrystalSprite(0);
+            indicator.color = Color.white;
+            indicator.raycastTarget = false;
+            var indicatorRect = indicatorGo.GetComponent<RectTransform>();
+            indicatorRect.anchorMin = new Vector2(0.5f, 0.5f);
+            indicatorRect.anchorMax = new Vector2(0.5f, 0.5f);
+            indicatorRect.pivot = new Vector2(0.5f, 0.5f);
+            indicatorRect.anchoredPosition = new Vector2(-88, 0);
+            indicatorRect.sizeDelta = new Vector2(72, 72);
+
+            nextColorText = NeonCrystalUI.StyleText(
+                CreateTextRaw(rowGo.transform, "NextColorText",
+                    UITexts.ColorName(0).ToUpperInvariant(), 52,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(36, 0)),
+                52, GameColors.Pink, titleGlow: true, glowColor: GameColors.Pink);
+            var nameRect = nextColorText.GetComponent<RectTransform>();
+            nameRect.sizeDelta = new Vector2(260, 90);
+
+            var lineGo = new GameObject("AccentLine");
+            lineGo.transform.SetParent(hintBox.transform, false);
+            var accentLine = lineGo.AddComponent<Image>();
+            accentLine.color = GameColors.Pink;
+            accentLine.raycastTarget = false;
+            var lineRect = lineGo.GetComponent<RectTransform>();
+            lineRect.anchorMin = new Vector2(0.5f, 1f);
+            lineRect.anchorMax = new Vector2(0.5f, 1f);
+            lineRect.pivot = new Vector2(0.5f, 1f);
+            lineRect.anchoredPosition = new Vector2(0, -108);
+            lineRect.sizeDelta = new Vector2(200, 3);
+
+            var hintView = hintBox.AddComponent<NextColorHintView>();
+            hintView.Build(labelText, nextColorText, glow, indicator, accentLine);
         }
 
         private static GameObject BuildGameOverPanel(Transform parent,
             out TextMeshProUGUI finalScoreText, out TextMeshProUGUI beatPercentText,
             out TextMeshProUGUI newHighScoreText, out Button restartButton)
         {
-            var panel = CreatePanel(parent, "GameOverPanel", new Color(0f, 0f, 0f, 0.78f));
+            var panel = NeonCrystalUI.CreateGlassPanel(parent, "GameOverPanel");
+            var overlay = panel.GetComponent<Image>();
+            overlay.color = GameTheme.Overlay;
 
-            finalScoreText = CreateText(panel.transform, "FinalScoreText", UITexts.FinalScore(0), 60,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 120), Color.white);
-            beatPercentText = CreateText(panel.transform, "BeatPercentText", UITexts.BeatPercent(0), 42,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 40), Color.white);
-            newHighScoreText = CreateText(panel.transform, "NewHighScoreText", UITexts.NewHighScore, 44,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -30),
-                new Color(1f, 0.85f, 0.2f));
+            finalScoreText = NeonCrystalUI.StyleText(
+                CreateTextRaw(panel.transform, "FinalScoreText", UITexts.FinalScore(0), 60,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 120)),
+                60, GameTheme.BodyText, titleGlow: true);
 
-            restartButton = CreateButton(panel.transform, "RestartButton", UITexts.RestartButton,
-                new Vector2(0, -140), new Vector2(320, 90), new Color(0.2f, 0.55f, 1f));
+            beatPercentText = NeonCrystalUI.StyleText(
+                CreateTextRaw(panel.transform, "BeatPercentText", UITexts.BeatPercent(0), 42,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 40)),
+                42, GameTheme.MutedText);
+
+            newHighScoreText = NeonCrystalUI.StyleText(
+                CreateTextRaw(panel.transform, "NewHighScoreText", UITexts.NewHighScore, 44,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -30)),
+                44, GameTheme.ToastGold, titleGlow: true);
+
+            restartButton = NeonCrystalUI.CreateCapsuleButton(panel.transform, "RestartButton", UITexts.RestartButton,
+                new Vector2(0, -140), new Vector2(360, 96));
 
             return panel;
         }
 
-        private static TextMeshProUGUI CreateText(Transform parent, string name, string content, int fontSize,
-            Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Color color)
+        private static TextMeshProUGUI CreateTextRaw(Transform parent, string name, string content, int fontSize,
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var text = go.AddComponent<TextMeshProUGUI>();
             text.text = content;
-            text.fontSize = fontSize;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = color;
 
             var rect = go.GetComponent<RectTransform>();
             rect.anchorMin = anchorMin;
@@ -156,63 +243,6 @@ namespace PopDash
             rect.anchoredPosition = anchoredPos;
             rect.sizeDelta = new Vector2(900, 120);
             return text;
-        }
-
-        private static GameObject CreatePanel(Transform parent, string name, Color color)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var image = go.AddComponent<Image>();
-            image.color = color;
-
-            var rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            return go;
-        }
-
-        private static Button CreateButton(Transform parent, string name, string label, Vector2 anchoredPos,
-            Vector2 size, Color bgColor, bool anchorTop = false)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-
-            var image = go.AddComponent<Image>();
-            image.color = bgColor;
-
-            var button = go.AddComponent<Button>();
-            var colors = button.colors;
-            colors.highlightedColor = bgColor * 1.15f;
-            colors.pressedColor = bgColor * 0.85f;
-            button.colors = colors;
-
-            var rect = go.GetComponent<RectTransform>();
-            if (anchorTop)
-            {
-                rect.anchorMin = new Vector2(0.5f, 1f);
-                rect.anchorMax = new Vector2(0.5f, 1f);
-                rect.pivot = new Vector2(0.5f, 1f);
-            }
-            else
-            {
-                rect.anchorMin = new Vector2(0.5f, 0.5f);
-                rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-            }
-            rect.anchoredPosition = anchoredPos;
-            rect.sizeDelta = size;
-
-            var text = CreateText(go.transform, "Text", label, anchorTop ? 28 : 40,
-                Vector2.zero, Vector2.one, Vector2.zero, Color.white);
-            var textRect = text.GetComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-
-            return button;
         }
     }
 }

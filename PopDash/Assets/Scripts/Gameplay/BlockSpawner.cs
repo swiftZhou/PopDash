@@ -34,9 +34,15 @@ namespace PopDash
         [SerializeField] private float marginX = 0.8f;
         [SerializeField] private float spawnYOffset = 0.5f;
 
+        [Header("颜色生成（目标色更容易出现，但不保证每次）")]
+        [SerializeField] [Range(0.25f, 0.6f)] private float expectedColorWeight = 0.40f;
+        [SerializeField] [Range(0.45f, 0.8f)] private float missingExpectedWeight = 0.65f;
+        [SerializeField] private int forceExpectedAfterMisses = 4;
+
         private float _spawnInterval;
         private float _fallSpeed;
         private float _timer;
+        private int _spawnsWithoutExpected;
         private bool _isSpawning;
         private Camera _camera;
 
@@ -49,7 +55,8 @@ namespace PopDash
         public void StartSpawning()
         {
             _isSpawning = true;
-            _timer = 0.5f;
+            _spawnsWithoutExpected = 0;
+            _timer = _spawnInterval * 0.5f;
         }
 
         public void StopSpawning()
@@ -100,10 +107,52 @@ namespace PopDash
 
             Vector3 pos = GetSpawnPosition();
             float size = Random.Range(blockSizeMin, blockSizeMax);
-            Color color = GameColors.GetRandomColor();
+            Color color = PickSpawnColor();
 
             Block block = Instantiate(blockPrefab, pos, Quaternion.identity, transform);
             block.Initialize(color, size, _fallSpeed);
+        }
+
+        private Color PickSpawnColor()
+        {
+            var colorManager = ColorManager.Instance;
+            if (colorManager == null)
+                return GameColors.GetRandomColor();
+
+            var expected = colorManager.CurrentExpectedColor;
+            var hasExpected = HasExpectedColorOnScreen();
+
+            if (hasExpected)
+            {
+                _spawnsWithoutExpected = 0;
+                return GameColors.GetWeightedSpawnColor(expected, expectedColorWeight);
+            }
+
+            _spawnsWithoutExpected++;
+            if (_spawnsWithoutExpected >= forceExpectedAfterMisses)
+            {
+                _spawnsWithoutExpected = 0;
+                return expected;
+            }
+
+            return GameColors.GetWeightedSpawnColor(expected, missingExpectedWeight);
+        }
+
+        private bool HasExpectedColorOnScreen()
+        {
+            var colorManager = ColorManager.Instance;
+            if (colorManager == null)
+                return false;
+
+            var expected = colorManager.CurrentExpectedColor;
+            var blocks = FindObjectsOfType<Block>();
+            for (var i = 0; i < blocks.Length; i++)
+            {
+                if (GameColors.ApproximatelyEqual(blocks[i].BlockColor, expected))
+                    return true;
+            }
+
+            return false;
         }
 
         private int CountBlocks()

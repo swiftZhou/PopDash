@@ -76,6 +76,7 @@ namespace PopDash.Editor
             sr.sprite = sprite;
             go.AddComponent<BoxCollider2D>();
             go.AddComponent<BlockFall>();
+            go.AddComponent<BlockBreath>();
             go.AddComponent<Block>();
 
             PrefabUtility.SaveAsPrefabAsset(go, BlockPrefabPath);
@@ -110,7 +111,7 @@ namespace PopDash.Editor
 
             cam.orthographic = true;
             cam.orthographicSize = 5f;
-            cam.backgroundColor = new Color(0.06f, 0.07f, 0.14f);
+            GameTheme.ApplyCameraBackground(cam);
 
             if (cam.GetComponent<CameraShake>() == null)
                 cam.gameObject.AddComponent<CameraShake>();
@@ -153,7 +154,7 @@ namespace PopDash.Editor
             if (!AssetDatabase.IsValidFolder("Assets/Materials"))
                 AssetDatabase.CreateFolder("Assets", "Materials");
 
-            CreateSpriteMaterial("Mat_Red",    GameColors.Red,    GameColors.HexCodes[0]);
+            CreateSpriteMaterial("Mat_Pink",   GameColors.Pink,   GameColors.HexCodes[0]);
             CreateSpriteMaterial("Mat_Blue",   GameColors.Blue,   GameColors.HexCodes[1]);
             CreateSpriteMaterial("Mat_Yellow", GameColors.Yellow, GameColors.HexCodes[2]);
             CreateSpriteMaterial("Mat_Green",  GameColors.Green,  GameColors.HexCodes[3]);

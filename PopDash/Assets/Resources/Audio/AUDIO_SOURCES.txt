@@ -1,0 +1,27 @@
+Pop Dash — Audio credits (royalty-free)
+
+Files in this folder are loaded via Resources.Load("Audio/...").
+
+| File           | Use              | Source                                      |
+|----------------|------------------|---------------------------------------------|
+| pop.mp3        | Correct tap      | Mixkit — UI pop click                       |
+| coin.mp3       | Perfect! (cycle) | Mixkit — arcade coin collect                |
+| gameover.mp3   | Wrong tap        | Mixkit — short lose / game over sting       |
+| retro_loop.mp3 | Background BGM   | Pixabay — 8 Bit Chiptune Instrumental (#339237) |
+
+BGM note:
+  "8 Bit Chiptune Instrumental For Games" by nickpanekaiassets — Pixabay ID 339237
+  https://pixabay.com/music/main-title-8-bit-chiptune-instrumental-for-games-339237/
+  ~4:17 loop, Pixabay Content License.
+
+You can replace any file with your own MP3 from Pixabay or Freesound
+(same filename, no code changes needed).
+
+Pixabay music: https://pixabay.com/music/search/chill%20electronic%20loop/
+Pixabay SFX:   https://pixabay.com/sound-effects/
+Freesound:     https://freesound.org/
+
+License: Mixkit License — free for commercial use.
+         https://mixkit.co/license/#musicFree
+         Pixabay Content License for Pixabay assets.
+         https://pixabay.com/service/license-summary/
