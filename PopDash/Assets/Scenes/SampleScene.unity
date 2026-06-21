@@ -785,17 +785,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   blockPrefab: {fileID: 7952461476581836573, guid: b1505f098776447ab91c8a363bd51e7e, type: 3}
-  initialSpawnInterval: 1.8
-  minSpawnInterval: 0.45
+  initialSpawnInterval: 1.2
+  minSpawnInterval: 0.4
   intervalReductionPerTier: 0.12
-  maxBlocksOnScreen: 10
-  initialFallSpeed: 2
-  maxFallSpeed: 6
+  maxBlocksOnScreen: 8
+  initialFallSpeed: 2.8
+  maxFallSpeed: 7
   fallSpeedIncreasePerTier: 0.4
   blockSizeMin: 0.8
   blockSizeMax: 1.2
   marginX: 0.8
   spawnYOffset: 0.5
+  expectedColorWeight: 0.45
+  missingExpectedWeight: 0.7
+  forceExpectedAfterMisses: 4
 --- !u!4 &1960762228
 Transform:
   m_ObjectHideFlags: 0

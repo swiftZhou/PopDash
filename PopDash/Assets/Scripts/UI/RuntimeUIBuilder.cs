@@ -21,7 +21,8 @@ namespace PopDash
             scaler.referenceResolution = new Vector2(1080, 1920);
             scaler.matchWidthOrHeight = 0.5f;
             canvasGo.AddComponent<GraphicRaycaster>();
-            uiManager.gameObject.transform.SetParent(canvasGo.transform, false);
+
+            var safeArea = CreateSafeAreaRoot(canvasGo.transform);
 
             if (Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
             {
@@ -30,17 +31,19 @@ namespace PopDash
                 eventSystem.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
             }
 
-            var startPanel = BuildStartPanel(canvasGo.transform, out var startBestText, out var startButton);
-            var gameplayHud = BuildGameplayHud(canvasGo.transform,
+            uiManager.gameObject.transform.SetParent(safeArea, false);
+
+            var startPanel = BuildStartPanel(safeArea, out var startBestText, out var startButton);
+            var gameplayHud = BuildGameplayHud(safeArea,
                 out var scoreText, out var highScoreText, out var nextColorText,
                 out var indicator, out var toastText);
-            var gameOverPanel = BuildGameOverPanel(canvasGo.transform,
+            var gameOverPanel = BuildGameOverPanel(safeArea,
                 out var finalScoreText, out var beatPercentText, out var newHighScoreText, out var restartButton);
 
             gameOverPanel.SetActive(false);
             gameplayHud.SetActive(false);
 
-            var soundToggle = BuildSoundToggle(canvasGo.transform);
+            var soundToggle = BuildSoundToggle(safeArea);
 
             uiManager.BindReferences(
                 startPanel, gameplayHud, gameOverPanel,
@@ -51,10 +54,31 @@ namespace PopDash
             );
         }
 
+        private static Transform CreateSafeAreaRoot(Transform canvas)
+        {
+            var go = new GameObject("SafeArea");
+            go.transform.SetParent(canvas, false);
+            var rect = go.AddComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            go.AddComponent<SafeAreaFitter>();
+            return go.transform;
+        }
+
         private static Button BuildSoundToggle(Transform parent)
         {
-            return NeonCrystalUI.CreateCapsuleButton(parent, "SoundToggleButton", UITexts.SoundOn,
-                new Vector2(380, -60), new Vector2(260, 64), anchorTop: true);
+            var button = NeonCrystalUI.CreateCapsuleButton(parent, "SoundToggleButton", UITexts.SoundOn,
+                Vector2.zero, new Vector2(220, 56), anchorTop: true);
+
+            var rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(1f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(1f, 1f);
+            rect.anchoredPosition = new Vector2(-16f, -8f);
+
+            return button;
         }
 
         private static GameObject BuildStartPanel(Transform parent,
@@ -97,13 +121,13 @@ namespace PopDash
 
             scoreText = NeonCrystalUI.StyleText(
                 CreateTextRaw(hud.transform, "ScoreText", UITexts.Score(0), 52,
-                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -100)),
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -24)),
                 52, GameTheme.BodyText, titleGlow: true, glowColor: GameTheme.Primary);
             scoreText.gameObject.AddComponent<UIScalePunch>();
 
             highScoreText = NeonCrystalUI.StyleText(
                 CreateTextRaw(hud.transform, "HighScoreText", UITexts.HighScore(0), 36,
-                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -170)),
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -88)),
                 36, GameTheme.MutedText);
 
             BuildNextColorHintBox(hud.transform, out nextColorText, out indicator);
@@ -128,60 +152,51 @@ namespace PopDash
             boxRect.anchorMin = new Vector2(0.5f, 1f);
             boxRect.anchorMax = new Vector2(0.5f, 1f);
             boxRect.pivot = new Vector2(0.5f, 1f);
-            boxRect.anchoredPosition = new Vector2(0, -248);
-            boxRect.sizeDelta = new Vector2(420, 118);
+            boxRect.anchoredPosition = new Vector2(0, -148);
+            boxRect.sizeDelta = new Vector2(360, 150);
 
             var punch = hintBox.AddComponent<UIScalePunch>();
             punch.Configure(punchScale: 1.1f, duration: 0.14f);
 
             var labelText = NeonCrystalUI.StyleText(
                 CreateTextRaw(hintBox.transform, "NextLabel", UITexts.NextLabel, 22,
-                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -4)),
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -2)),
                 22, GameTheme.MutedText);
             labelText.characterSpacing = 8f;
 
-            var rowGo = new GameObject("Row");
-            rowGo.transform.SetParent(hintBox.transform, false);
-            var rowRect = rowGo.AddComponent<RectTransform>();
-            rowRect.anchorMin = new Vector2(0.5f, 1f);
-            rowRect.anchorMax = new Vector2(0.5f, 1f);
-            rowRect.pivot = new Vector2(0.5f, 1f);
-            rowRect.anchoredPosition = new Vector2(0, -34);
-            rowRect.sizeDelta = new Vector2(360, 80);
-
             var glowGo = new GameObject("CrystalGlow");
-            glowGo.transform.SetParent(rowGo.transform, false);
+            glowGo.transform.SetParent(hintBox.transform, false);
             var glow = glowGo.AddComponent<Image>();
             glow.sprite = NeonCrystalSprites.ParticleDot;
             glow.color = new Color(GameColors.Pink.r, GameColors.Pink.g, GameColors.Pink.b, 0.42f);
             glow.raycastTarget = false;
             var glowRect = glowGo.GetComponent<RectTransform>();
-            glowRect.anchorMin = new Vector2(0.5f, 0.5f);
-            glowRect.anchorMax = new Vector2(0.5f, 0.5f);
+            glowRect.anchorMin = new Vector2(0.5f, 1f);
+            glowRect.anchorMax = new Vector2(0.5f, 1f);
             glowRect.pivot = new Vector2(0.5f, 0.5f);
-            glowRect.anchoredPosition = new Vector2(-88, 0);
-            glowRect.sizeDelta = new Vector2(110, 110);
+            glowRect.anchoredPosition = new Vector2(0, -52);
+            glowRect.sizeDelta = new Vector2(96, 96);
 
             var indicatorGo = new GameObject("NextColorIndicator");
-            indicatorGo.transform.SetParent(rowGo.transform, false);
+            indicatorGo.transform.SetParent(hintBox.transform, false);
             indicator = indicatorGo.AddComponent<Image>();
             indicator.sprite = NeonCrystalSprites.GetCrystalSprite(0);
             indicator.color = Color.white;
             indicator.raycastTarget = false;
             var indicatorRect = indicatorGo.GetComponent<RectTransform>();
-            indicatorRect.anchorMin = new Vector2(0.5f, 0.5f);
-            indicatorRect.anchorMax = new Vector2(0.5f, 0.5f);
+            indicatorRect.anchorMin = new Vector2(0.5f, 1f);
+            indicatorRect.anchorMax = new Vector2(0.5f, 1f);
             indicatorRect.pivot = new Vector2(0.5f, 0.5f);
-            indicatorRect.anchoredPosition = new Vector2(-88, 0);
-            indicatorRect.sizeDelta = new Vector2(72, 72);
+            indicatorRect.anchoredPosition = new Vector2(0, -52);
+            indicatorRect.sizeDelta = new Vector2(64, 64);
 
             nextColorText = NeonCrystalUI.StyleText(
-                CreateTextRaw(rowGo.transform, "NextColorText",
-                    UITexts.ColorName(0).ToUpperInvariant(), 52,
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(36, 0)),
-                52, GameColors.Pink, titleGlow: true, glowColor: GameColors.Pink);
+                CreateTextRaw(hintBox.transform, "NextColorText",
+                    UITexts.ColorName(0).ToUpperInvariant(), 48,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -118)),
+                48, GameColors.Pink, titleGlow: true, glowColor: GameColors.Pink);
             var nameRect = nextColorText.GetComponent<RectTransform>();
-            nameRect.sizeDelta = new Vector2(260, 90);
+            nameRect.sizeDelta = new Vector2(340, 72);
 
             var lineGo = new GameObject("AccentLine");
             lineGo.transform.SetParent(hintBox.transform, false);
@@ -192,8 +207,8 @@ namespace PopDash
             lineRect.anchorMin = new Vector2(0.5f, 1f);
             lineRect.anchorMax = new Vector2(0.5f, 1f);
             lineRect.pivot = new Vector2(0.5f, 1f);
-            lineRect.anchoredPosition = new Vector2(0, -108);
-            lineRect.sizeDelta = new Vector2(200, 3);
+            lineRect.anchoredPosition = new Vector2(0, -142);
+            lineRect.sizeDelta = new Vector2(180, 3);
 
             var hintView = hintBox.AddComponent<NextColorHintView>();
             hintView.Build(labelText, nextColorText, glow, indicator, accentLine);

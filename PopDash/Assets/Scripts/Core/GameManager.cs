@@ -20,6 +20,7 @@ namespace PopDash
 
         [Header("Difficulty")]
         [SerializeField] private int scorePerSpeedTier = 10;
+        [SerializeField] private int streakForDoubleBonus = 5;
 
         [Header("Beat percent range")]
         [SerializeField] private int minBeatPercent = 25;
@@ -37,10 +38,12 @@ namespace PopDash
         public event System.Action<int, int, bool> OnGameOver;
         public event System.Action OnSpeedIncreased;
         public event System.Action OnCycleComplete;
+        public event System.Action OnDoubleBonus;
 
         private BlockSpawner _spawner;
         private ColorManager _colorManager;
         private AudioManager _audio;
+        private int _consecutiveCorrect;
 
         private void Awake()
         {
@@ -91,6 +94,7 @@ namespace PopDash
             Score = 0;
             BeatPercent = 0;
             IsNewHighScore = false;
+            _consecutiveCorrect = 0;
             State = GameState.Playing;
 
             _colorManager?.ResetSequence();
@@ -115,8 +119,22 @@ namespace PopDash
 
         private void HandleCorrectClick(Block block)
         {
-            Score++;
+            int points = 1;
+            if (_consecutiveCorrect >= streakForDoubleBonus)
+            {
+                points = 2;
+                _consecutiveCorrect = 1;
+            }
+            else
+            {
+                _consecutiveCorrect++;
+            }
+
+            Score += points;
             OnScoreChanged?.Invoke(Score);
+
+            if (points == 2)
+                OnDoubleBonus?.Invoke();
 
             _audio?.PlayCorrectSound();
             block.PlayDestroyEffect();
@@ -138,6 +156,7 @@ namespace PopDash
 
         private void HandleWrongClick()
         {
+            _consecutiveCorrect = 0;
             _audio?.PlayWrongSound();
             CameraShake.Instance?.Shake();
             EndGame();

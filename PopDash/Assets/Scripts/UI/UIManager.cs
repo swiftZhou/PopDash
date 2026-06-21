@@ -95,6 +95,7 @@ namespace PopDash
                 GameManager.Instance.OnStateChanged += OnGameStateChanged;
                 GameManager.Instance.OnSpeedIncreased += ShowSpeedUpToast;
                 GameManager.Instance.OnCycleComplete += ShowPerfectToast;
+                GameManager.Instance.OnDoubleBonus += ShowDoubleBonusToast;
             }
 
             if (ColorManager.Instance != null)
@@ -117,6 +118,7 @@ namespace PopDash
                 GameManager.Instance.OnStateChanged -= OnGameStateChanged;
                 GameManager.Instance.OnSpeedIncreased -= ShowSpeedUpToast;
                 GameManager.Instance.OnCycleComplete -= ShowPerfectToast;
+                GameManager.Instance.OnDoubleBonus -= ShowDoubleBonusToast;
             }
 
             if (AudioManager.Instance != null)
@@ -254,6 +256,11 @@ namespace PopDash
         private void ShowPerfectToast()
         {
             ShowToast(UITexts.Perfect, rainbow: true);
+        }
+
+        private void ShowDoubleBonusToast()
+        {
+            ShowToast(UITexts.DoubleBonus, rainbow: false);
         }
 
         private void ShowToast(string message, bool rainbow)

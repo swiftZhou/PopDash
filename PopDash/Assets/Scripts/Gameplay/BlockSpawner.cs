@@ -16,14 +16,14 @@ namespace PopDash
         }
 
         [Header("生成参数")]
-        [SerializeField] private float initialSpawnInterval = 1.8f;
-        [SerializeField] private float minSpawnInterval = 0.45f;
+        [SerializeField] private float initialSpawnInterval = 1.2f;
+        [SerializeField] private float minSpawnInterval = 0.4f;
         [SerializeField] private float intervalReductionPerTier = 0.12f;
-        [SerializeField] private int maxBlocksOnScreen = 10;
+        [SerializeField] private int maxBlocksOnScreen = 8;
 
         [Header("下落速度")]
-        [SerializeField] private float initialFallSpeed = 2f;
-        [SerializeField] private float maxFallSpeed = 6f;
+        [SerializeField] private float initialFallSpeed = 2.8f;
+        [SerializeField] private float maxFallSpeed = 7f;
         [SerializeField] private float fallSpeedIncreasePerTier = 0.4f;
 
         [Header("方块尺寸")]
@@ -35,8 +35,8 @@ namespace PopDash
         [SerializeField] private float spawnYOffset = 0.5f;
 
         [Header("颜色生成（目标色更容易出现，但不保证每次）")]
-        [SerializeField] [Range(0.25f, 0.6f)] private float expectedColorWeight = 0.40f;
-        [SerializeField] [Range(0.45f, 0.8f)] private float missingExpectedWeight = 0.65f;
+        [SerializeField] [Range(0.25f, 0.6f)] private float expectedColorWeight = 0.45f;
+        [SerializeField] [Range(0.45f, 0.8f)] private float missingExpectedWeight = 0.70f;
         [SerializeField] private int forceExpectedAfterMisses = 4;
 
         private float _spawnInterval;

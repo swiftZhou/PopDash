@@ -32,6 +32,8 @@ namespace PopDash
 
         public static string Perfect => "Perfect!";
 
+        public static string DoubleBonus => "Double! +2";
+
         public static string SoundOn => "Sound: ON";
 
         public static string SoundOff => "Sound: OFF";
