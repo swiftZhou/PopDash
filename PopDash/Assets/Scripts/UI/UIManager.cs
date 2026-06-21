@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace PopDash
 {
     /// <summary>
-    /// Start screen, HUD, game over, and speed-up toast
+    /// Start screen, HUD, lives, game over, combo multiplier, and dual-mode hints
     /// </summary>
     public class UIManager : MonoBehaviour
     {
@@ -21,6 +21,9 @@ namespace PopDash
         [Header("In-game UI")]
         [SerializeField] private TextMeshProUGUI scoreText;
         [SerializeField] private TextMeshProUGUI highScoreText;
+        [SerializeField] private TextMeshProUGUI comboMultiplierText;
+        [SerializeField] private LivesDisplayView livesDisplay;
+        [SerializeField] private ScreenFlashOverlay screenFlash;
         [SerializeField] private TextMeshProUGUI nextColorText;
         [SerializeField] private Image nextColorIndicator;
         [SerializeField] private TextMeshProUGUI toastText;
@@ -37,6 +40,7 @@ namespace PopDash
         [SerializeField] private Button soundToggleButton;
 
         private UIScalePunch _scorePunch;
+        private UIScalePunch _comboPunch;
         private UIScalePunch _hintPunch;
         private NextColorHintView _nextHintView;
         private RainbowTextEffect _rainbowText;
@@ -59,6 +63,9 @@ namespace PopDash
             if (toastText != null)
                 toastText.gameObject.SetActive(false);
 
+            if (comboMultiplierText != null)
+                comboMultiplierText.gameObject.SetActive(false);
+
             if (startButton != null)
                 startButton.onClick.AddListener(OnStartClicked);
 
@@ -70,6 +77,9 @@ namespace PopDash
 
             if (scoreText != null)
                 _scorePunch = scoreText.GetComponent<UIScalePunch>();
+
+            if (comboMultiplierText != null)
+                _comboPunch = comboMultiplierText.GetComponent<UIScalePunch>();
 
             if (nextColorIndicator != null)
             {
@@ -95,13 +105,26 @@ namespace PopDash
                 GameManager.Instance.OnStateChanged += OnGameStateChanged;
                 GameManager.Instance.OnSpeedIncreased += ShowSpeedUpToast;
                 GameManager.Instance.OnCycleComplete += ShowPerfectToast;
-                GameManager.Instance.OnDoubleBonus += ShowDoubleBonusToast;
+                GameManager.Instance.OnComboChanged += UpdateComboDisplay;
+                GameManager.Instance.OnComboTierIncreased += ShowComboTierFlash;
+                GameManager.Instance.OnLivesChanged += UpdateLivesDisplay;
+                GameManager.Instance.OnLifeLost += OnLifeLost;
+                GameManager.Instance.OnDualModeClear += ShowDualModeClearToast;
             }
 
             if (ColorManager.Instance != null)
+            {
                 ColorManager.Instance.OnExpectedColorChanged += OnExpectedColorChanged;
+                ColorManager.Instance.OnDualModeChanged += OnDualModeChanged;
+            }
+
+            GameColors.OnThemeChanged += OnThemeChanged;
 
             UpdateScore(0);
+            UpdateComboDisplay(0, 1);
+            UpdateLivesDisplay(
+                GameManager.Instance != null ? GameManager.Instance.CurrentLives : 3,
+                GameManager.Instance != null ? GameManager.Instance.maxLives : 3);
             UpdateHighScore(GameManager.Instance != null ? GameManager.Instance.HighScore : 0);
 
             if (GameManager.Instance != null)
@@ -118,14 +141,23 @@ namespace PopDash
                 GameManager.Instance.OnStateChanged -= OnGameStateChanged;
                 GameManager.Instance.OnSpeedIncreased -= ShowSpeedUpToast;
                 GameManager.Instance.OnCycleComplete -= ShowPerfectToast;
-                GameManager.Instance.OnDoubleBonus -= ShowDoubleBonusToast;
+                GameManager.Instance.OnComboChanged -= UpdateComboDisplay;
+                GameManager.Instance.OnComboTierIncreased -= ShowComboTierFlash;
+                GameManager.Instance.OnLivesChanged -= UpdateLivesDisplay;
+                GameManager.Instance.OnLifeLost -= OnLifeLost;
+                GameManager.Instance.OnDualModeClear -= ShowDualModeClearToast;
             }
 
             if (AudioManager.Instance != null)
                 AudioManager.Instance.OnSoundToggled -= UpdateSoundButton;
 
             if (ColorManager.Instance != null)
+            {
                 ColorManager.Instance.OnExpectedColorChanged -= OnExpectedColorChanged;
+                ColorManager.Instance.OnDualModeChanged -= OnDualModeChanged;
+            }
+
+            GameColors.OnThemeChanged -= OnThemeChanged;
         }
 
         public void BindReferences(
@@ -134,6 +166,9 @@ namespace PopDash
             GameObject gameOver,
             TextMeshProUGUI score,
             TextMeshProUGUI highScore,
+            TextMeshProUGUI comboMultiplier,
+            LivesDisplayView lives,
+            ScreenFlashOverlay flash,
             TextMeshProUGUI nextColor,
             Image nextIndicator,
             TextMeshProUGUI toast,
@@ -150,6 +185,9 @@ namespace PopDash
             gameOverPanel = gameOver;
             scoreText = score;
             highScoreText = highScore;
+            comboMultiplierText = comboMultiplier;
+            livesDisplay = lives;
+            screenFlash = flash;
             nextColorText = nextColor;
             nextColorIndicator = nextIndicator;
             toastText = toast;
@@ -168,26 +206,68 @@ namespace PopDash
                 startPanel.SetActive(state == GameState.Ready);
 
             if (gameplayHud != null)
-                gameplayHud.SetActive(state == GameState.Playing);
+                gameplayHud.SetActive(state == GameState.Playing || state == GameState.GameOver);
 
             if (gameOverPanel != null && state != GameState.GameOver)
                 gameOverPanel.SetActive(false);
+
+            if (livesDisplay != null)
+                livesDisplay.gameObject.SetActive(state == GameState.Playing);
 
             if (state == GameState.Ready)
                 UpdateHighScore(GameManager.Instance != null ? GameManager.Instance.HighScore : 0);
 
             if (state == GameState.Playing && ColorManager.Instance != null)
-            {
-                UpdateNextColorHint(
-                    ColorManager.Instance.CurrentExpectedColor,
-                    UITexts.ColorName(ColorManager.Instance.CurrentIndex));
-            }
+                RefreshColorHint();
         }
 
         private void OnExpectedColorChanged(Color color, string _)
         {
-            int index = ColorManager.Instance != null ? ColorManager.Instance.CurrentIndex : 0;
-            UpdateNextColorHint(color, UITexts.ColorName(index));
+            RefreshColorHint();
+        }
+
+        private void OnDualModeChanged(bool active, Color first, Color second, int step)
+        {
+            RefreshColorHint();
+        }
+
+        private void OnThemeChanged()
+        {
+            RefreshColorHint();
+        }
+
+        private void OnLifeLost()
+        {
+            screenFlash?.FlashRed();
+            ShowToast(UITexts.MissLife, rainbow: false);
+        }
+
+        private void UpdateLivesDisplay(int current, int max)
+        {
+            livesDisplay?.SetLives(current, max);
+        }
+
+        private void RefreshColorHint()
+        {
+            var colorManager = ColorManager.Instance;
+            if (colorManager == null)
+                return;
+
+            if (colorManager.IsDualModeActive)
+            {
+                UpdateDualColorHint(
+                    colorManager.DualFirstColor,
+                    colorManager.DualSecondColor,
+                    colorManager.DualStep,
+                    UITexts.ColorName(colorManager.DualFirstIndex),
+                    UITexts.ColorName(colorManager.DualSecondIndex));
+            }
+            else
+            {
+                UpdateNextColorHint(
+                    colorManager.CurrentExpectedColor,
+                    UITexts.ColorName(colorManager.ExpectedColorIndex));
+            }
         }
 
         private void UpdateScore(int score)
@@ -200,6 +280,28 @@ namespace PopDash
 
             if (score > 0 && _hintPunch != null && _hintPunch.gameObject.activeInHierarchy)
                 _hintPunch.Punch();
+        }
+
+        private void UpdateComboDisplay(int comboCount, int multiplier)
+        {
+            if (comboMultiplierText == null)
+                return;
+
+            if (multiplier > 1)
+            {
+                comboMultiplierText.gameObject.SetActive(true);
+                comboMultiplierText.text = UITexts.ComboMultiplier(multiplier);
+            }
+            else
+            {
+                comboMultiplierText.gameObject.SetActive(false);
+            }
+        }
+
+        private void ShowComboTierFlash(int multiplier)
+        {
+            UpdateComboDisplay(GameManager.Instance != null ? GameManager.Instance.ComboCount : 0, multiplier);
+            _comboPunch?.Punch();
         }
 
         private void UpdateHighScore(int highScore)
@@ -215,7 +317,7 @@ namespace PopDash
         {
             if (_nextHintView != null)
             {
-                _nextHintView.SetTarget(color, colorName);
+                _nextHintView.SetSingleTarget(color, colorName);
                 return;
             }
 
@@ -227,14 +329,38 @@ namespace PopDash
 
             if (nextColorIndicator != null)
             {
-                var index = NeonCrystalSprites.IndexOfBlockColor(color);
-                nextColorIndicator.sprite = NeonCrystalSprites.GetCrystalSprite(index);
+                nextColorIndicator.sprite = GameColors.LoadCrystalSprite(GameColors.IndexOf(color));
+                nextColorIndicator.color = Color.white;
+            }
+        }
+
+        private void UpdateDualColorHint(Color first, Color second, int activeStep, string firstName, string secondName)
+        {
+            if (_nextHintView != null)
+            {
+                _nextHintView.SetDualTarget(first, second, activeStep, firstName, secondName);
+                return;
+            }
+
+            if (nextColorText != null)
+            {
+                nextColorText.text = $"{firstName.ToUpperInvariant()} → {secondName.ToUpperInvariant()}";
+                NeonCrystalUI.SetTextGlowColor(nextColorText, activeStep == 0 ? first : second);
+            }
+
+            if (nextColorIndicator != null)
+            {
+                var color = activeStep == 0 ? first : second;
+                nextColorIndicator.sprite = GameColors.LoadCrystalSprite(GameColors.IndexOf(color));
                 nextColorIndicator.color = Color.white;
             }
         }
 
         private void ShowGameOver(int score, int beatPercent, bool isNewHighScore)
         {
+            if (livesDisplay != null)
+                livesDisplay.gameObject.SetActive(false);
+
             if (gameOverPanel != null)
                 gameOverPanel.SetActive(true);
 
@@ -258,9 +384,9 @@ namespace PopDash
             ShowToast(UITexts.Perfect, rainbow: true);
         }
 
-        private void ShowDoubleBonusToast()
+        private void ShowDualModeClearToast()
         {
-            ShowToast(UITexts.DoubleBonus, rainbow: false);
+            ShowToast(UITexts.DualModeClear(3), rainbow: true);
         }
 
         private void ShowToast(string message, bool rainbow)

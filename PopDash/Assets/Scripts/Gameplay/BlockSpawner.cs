@@ -39,6 +39,10 @@ namespace PopDash
         [SerializeField] [Range(0.45f, 0.8f)] private float missingExpectedWeight = 0.70f;
         [SerializeField] private int forceExpectedAfterMisses = 4;
 
+        [Header("炸弹")]
+        [SerializeField] private int bombMinScore = 10;
+        [SerializeField] [Range(0f, 0.5f)] private float bombSpawnChance = 0.12f;
+
         private float _spawnInterval;
         private float _fallSpeed;
         private float _timer;
@@ -107,10 +111,25 @@ namespace PopDash
 
             Vector3 pos = GetSpawnPosition();
             float size = Random.Range(blockSizeMin, blockSizeMax);
-            Color color = PickSpawnColor();
 
             Block block = Instantiate(blockPrefab, pos, Quaternion.identity, transform);
-            block.Initialize(color, size, _fallSpeed);
+
+            if (ShouldSpawnBomb())
+                block.InitializeAsBomb(size, _fallSpeed);
+            else
+                block.Initialize(PickSpawnColor(), size, _fallSpeed);
+        }
+
+        private bool ShouldSpawnBomb()
+        {
+            if (bombSpawnChance <= 0f)
+                return false;
+
+            var game = GameManager.Instance;
+            if (game == null || game.Score < bombMinScore)
+                return false;
+
+            return Random.value < bombSpawnChance;
         }
 
         private Color PickSpawnColor()
@@ -144,11 +163,14 @@ namespace PopDash
             if (colorManager == null)
                 return false;
 
-            var expected = colorManager.CurrentExpectedColor;
+            var expectedIndex = colorManager.ExpectedColorIndex;
             var blocks = FindObjectsOfType<Block>();
             for (var i = 0; i < blocks.Length; i++)
             {
-                if (GameColors.ApproximatelyEqual(blocks[i].BlockColor, expected))
+                if (blocks[i].isBomb)
+                    continue;
+
+                if (blocks[i].ColorIndex == expectedIndex)
                     return true;
             }
 

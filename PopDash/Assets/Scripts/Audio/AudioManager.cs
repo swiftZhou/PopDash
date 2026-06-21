@@ -139,6 +139,17 @@ namespace PopDash
             _sfxSource.PlayOneShot(wrongClip, wrongVolume);
         }
 
+        /// <summary>Wrong color tap — combo break, game continues</summary>
+        public void PlayMissSound()
+        {
+            if (!_soundEnabled || correctClip == null)
+                return;
+
+            _sfxSource.pitch = 0.82f;
+            _sfxSource.PlayOneShot(correctClip, correctVolume * 0.55f);
+            _sfxSource.pitch = 1f;
+        }
+
         private void PlaySfxWithRandomPitch(AudioClip clip, float volume)
         {
             if (!_soundEnabled || clip == null)

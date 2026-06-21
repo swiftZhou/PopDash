@@ -82,7 +82,8 @@ namespace PopDash
 
             var image = go.AddComponent<Image>();
             image.sprite = NeonCrystalSprites.CapsuleButton;
-            image.type = Image.Type.Simple;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 1f;
             image.color = Color.white;
 
             var button = go.AddComponent<Button>();

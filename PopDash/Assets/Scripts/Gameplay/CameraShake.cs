@@ -27,7 +27,12 @@ namespace PopDash
             _originalPos = transform.localPosition;
         }
 
-        public void Shake()
+        public void Shake(float magnitudeMultiplier = 1f)
+        {
+            Shake(duration, magnitude * magnitudeMultiplier);
+        }
+
+        public void Shake(float shakeDuration, float shakeMagnitude)
         {
             if (!isActiveAndEnabled)
                 return;
@@ -35,17 +40,17 @@ namespace PopDash
             if (_shakeRoutine != null)
                 StopCoroutine(_shakeRoutine);
 
-            _shakeRoutine = StartCoroutine(ShakeRoutine());
+            _shakeRoutine = StartCoroutine(ShakeRoutine(shakeDuration, shakeMagnitude));
         }
 
-        private IEnumerator ShakeRoutine()
+        private IEnumerator ShakeRoutine(float shakeDuration, float shakeMagnitude)
         {
             float elapsed = 0f;
-            while (elapsed < duration)
+            while (elapsed < shakeDuration)
             {
                 elapsed += Time.deltaTime;
-                float x = Random.Range(-1f, 1f) * magnitude;
-                float y = Random.Range(-1f, 1f) * magnitude;
+                float x = Random.Range(-1f, 1f) * shakeMagnitude;
+                float y = Random.Range(-1f, 1f) * shakeMagnitude;
                 transform.localPosition = _originalPos + new Vector3(x, y, 0f);
                 yield return null;
             }

@@ -32,7 +32,15 @@ namespace PopDash
 
         public static string Perfect => "Perfect!";
 
-        public static string DoubleBonus => "Double! +2";
+        public static string Miss => "Miss!";
+
+        public static string MissLife => "Miss! -1 Life";
+
+        public static string ComboMultiplier(int value) => $"x{value}";
+
+        public static string DualModeClear(int bonus) => $"Dual Mode Clear! +{bonus}";
+
+        public static string DualModeLabel => "DUAL";
 
         public static string SoundOn => "Sound: ON";
 

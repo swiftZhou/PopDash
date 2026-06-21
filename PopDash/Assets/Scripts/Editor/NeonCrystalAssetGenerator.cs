@@ -7,23 +7,18 @@ namespace PopDash.Editor
 {
     public static class NeonCrystalAssetGenerator
     {
-        private const string CrystalFolder = "Assets/Resources/Crystals";
+        private const string Theme1Folder = "Assets/Resources/Crystals/Theme1";
         private const string FontFolder = "Assets/Resources/Fonts";
 
         [MenuItem("PopDash/Generate Neon Crystal Assets")]
         public static void GenerateAll()
         {
-            EnsureFolder(CrystalFolder);
+            EnsureFolder(Theme1Folder);
             EnsureFolder(FontFolder);
 
-            SaveCrystal("pink_crystal", 0);
-            SaveCrystal("blue_crystal", 1);
-            SaveCrystal("yellow_crystal", 2);
-            SaveCrystal("green_crystal", 3);
-
             AssetDatabase.Refresh();
-            Debug.Log("[PopDash] Neon Crystal procedural sprites saved to Resources/Crystals/.\n" +
-                      "Replace with AI art (same filenames). Import Poppins TMP to Resources/Fonts/.");
+            Debug.Log("[PopDash] Crystal sprites live under Resources/Crystals/Theme1 and Theme2.\n" +
+                      "Replace PNGs in those folders with AI art (same filenames).");
         }
 
         [MenuItem("PopDash/Neon Crystal — Import Guide")]
@@ -31,36 +26,20 @@ namespace PopDash.Editor
         {
             EditorUtility.DisplayDialog(
                 "Neon Crystal — Assets to Import",
-                "1. CRYSTAL BLOCKS (optional, replaces procedural gems)\n" +
-                "   Folder: Assets/Resources/Crystals/\n" +
-                "   Files: pink_crystal, blue_crystal, yellow_crystal, green_crystal\n" +
+                "1. CRYSTAL BLOCKS\n" +
+                "   Theme1: Assets/Resources/Crystals/Theme1/\n" +
+                "   pink_crystal, blue_crystal, yellow_crystal, green_crystal\n\n" +
+                "   Theme2: Assets/Resources/Crystals/Theme2/\n" +
+                "   red_crystal, purple_crystal, orange_crystal, cyan_crystal\n\n" +
+                "   Theme3: Assets/Resources/Crystals/Theme3/\n" +
+                "   violet_crystal, deep_blue_crystal, amber_crystal, emerald_crystal\n" +
                 "   Texture Type: Sprite (2D), Alpha Is Transparency ON\n\n" +
-                "2. FONT (already downloaded)\n" +
+                "2. FONT\n" +
                 "   TTF files are in Assets/Resources/Fonts/\n" +
-                "   Menu: PopDash → Generate Poppins TMP Fonts\n" +
-                "   (auto-runs once when Unity recompiles scripts)\n\n" +
+                "   Menu: PopDash → Generate Poppins TMP Fonts\n\n" +
                 "3. PLAY\n" +
                 "   Delete old Canvas in Hierarchy, then Press Play.",
                 "OK");
-        }
-
-        private static void SaveCrystal(string fileName, int colorIndex)
-        {
-            var path = $"{CrystalFolder}/{fileName}.png";
-            var sprite = NeonCrystalSprites.GetCrystalSprite(colorIndex);
-
-            var tex = sprite.texture;
-            File.WriteAllBytes(path, tex.EncodeToPNG());
-
-            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
-            if (importer != null)
-            {
-                importer.textureType = TextureImporterType.Sprite;
-                importer.spritePixelsPerUnit = 64;
-                importer.alphaIsTransparency = true;
-                importer.filterMode = FilterMode.Bilinear;
-                importer.SaveAndReimport();
-            }
         }
 
         private static void EnsureFolder(string path)
