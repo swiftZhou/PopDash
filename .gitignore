@@ -1,0 +1,29 @@
+# Unity generated
+PopDash/[Ll]ibrary/
+PopDash/[Tt]emp/
+PopDash/[Oo]bj/
+PopDash/[Bb]uild/
+PopDash/[Bb]uilds/
+PopDash/[Ll]ogs/
+PopDash/[Uu]ser[Ss]ettings/
+PopDash/[Mm]emoryCaptures/
+
+# IDE
+.vs/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Builds
+*.apk
+*.aab
+*.unitypackage
+*.app
