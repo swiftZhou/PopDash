@@ -169,7 +169,31 @@ Assets/Scripts/
 
 ---
 
-## 七、下一步可交给 Cursor 的迭代
+## 七、一键搭建（推荐）
+
+菜单栏 → **PopDash → Setup Game Scene**
+
+自动创建/补全：
+- 所有管理器（GameManager、ColorManager、BlockSpawner 等）
+- 触屏点击支持
+- 运行时 UI（分数、下一颜色、Game Over）
+- Block 预制体（若不存在）
+
+然后直接 **Play** 即可。
+
+---
+
+## 八、Day 2 新功能
+
+- **方块从顶部下落**，掉出屏幕自动消失
+- **每 10 分**：生成更快 + 下落更快
+- **触屏支持**（手机可玩）
+- **最高分存档**（PlayerPrefs，Game Over 显示新纪录）
+- **UI 自动创建**（无需手动拖 Canvas）
+
+---
+
+## 九、下一步可交给 Cursor 的迭代
 
 跑通第一版后，可以用中文继续描述需求，例如：
 

@@ -3,12 +3,17 @@ using UnityEngine;
 namespace PopDash
 {
     /// <summary>
-    /// 在屏幕内随机位置生成彩色方块，随分数加快生成速度
+    /// 从屏幕顶端生成方块并下落，随分数加快生成与下落速度
     /// </summary>
     public class BlockSpawner : MonoBehaviour
     {
         [Header("预制体")]
         [SerializeField] private Block blockPrefab;
+
+        public void SetBlockPrefab(Block prefab)
+        {
+            blockPrefab = prefab;
+        }
 
         [Header("生成参数")]
         [SerializeField] private float initialSpawnInterval = 1.8f;
@@ -16,15 +21,21 @@ namespace PopDash
         [SerializeField] private float intervalReductionPerTier = 0.12f;
         [SerializeField] private int maxBlocksOnScreen = 10;
 
+        [Header("下落速度")]
+        [SerializeField] private float initialFallSpeed = 2f;
+        [SerializeField] private float maxFallSpeed = 6f;
+        [SerializeField] private float fallSpeedIncreasePerTier = 0.4f;
+
         [Header("方块尺寸")]
         [SerializeField] private float blockSizeMin = 0.8f;
         [SerializeField] private float blockSizeMax = 1.2f;
 
         [Header("边距（世界坐标）")]
         [SerializeField] private float marginX = 0.8f;
-        [SerializeField] private float marginY = 0.8f;
+        [SerializeField] private float spawnYOffset = 0.5f;
 
         private float _spawnInterval;
+        private float _fallSpeed;
         private float _timer;
         private bool _isSpawning;
         private Camera _camera;
@@ -32,13 +43,13 @@ namespace PopDash
         private void Awake()
         {
             _camera = Camera.main;
-            _spawnInterval = initialSpawnInterval;
+            ResetDifficulty();
         }
 
         public void StartSpawning()
         {
             _isSpawning = true;
-            _timer = 0.5f; // 开局稍快出现第一个方块
+            _timer = 0.5f;
         }
 
         public void StopSpawning()
@@ -49,15 +60,20 @@ namespace PopDash
         public void ResetDifficulty()
         {
             _spawnInterval = initialSpawnInterval;
+            _fallSpeed = initialFallSpeed;
         }
 
-        /// <summary>每 10 分调用一次，加快生成</summary>
+        /// <summary>每 10 分调用一次，加快生成与下落</summary>
         public void IncreaseDifficulty(int score)
         {
             int tier = score / 10;
             _spawnInterval = Mathf.Max(
                 minSpawnInterval,
                 initialSpawnInterval - tier * intervalReductionPerTier
+            );
+            _fallSpeed = Mathf.Min(
+                maxFallSpeed,
+                initialFallSpeed + tier * fallSpeedIncreasePerTier
             );
         }
 
@@ -82,12 +98,12 @@ namespace PopDash
             if (CountBlocks() >= maxBlocksOnScreen)
                 return;
 
-            Vector3 pos = GetRandomSpawnPosition();
+            Vector3 pos = GetSpawnPosition();
             float size = Random.Range(blockSizeMin, blockSizeMax);
             Color color = GameColors.GetRandomColor();
 
             Block block = Instantiate(blockPrefab, pos, Quaternion.identity, transform);
-            block.Initialize(color, size);
+            block.Initialize(color, size, _fallSpeed);
         }
 
         private int CountBlocks()
@@ -95,7 +111,7 @@ namespace PopDash
             return FindObjectsOfType<Block>().Length;
         }
 
-        private Vector3 GetRandomSpawnPosition()
+        private Vector3 GetSpawnPosition()
         {
             if (_camera == null)
                 _camera = Camera.main;
@@ -104,7 +120,7 @@ namespace PopDash
             float camWidth = camHeight * _camera.aspect;
 
             float x = Random.Range(-camWidth + marginX, camWidth - marginX);
-            float y = Random.Range(-camHeight + marginY, camHeight - marginY);
+            float y = camHeight - spawnYOffset;
 
             return new Vector3(x, y, 0f);
         }

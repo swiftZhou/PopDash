@@ -10,26 +10,33 @@ namespace PopDash
     }
 
     /// <summary>
-    /// 游戏状态、得分、胜负判定
+    /// 游戏状态、得分、胜负判定、最高分存档
     /// </summary>
     public class GameManager : MonoBehaviour
     {
+        public const string HighScoreKey = "PopDash_HighScore";
+
         public static GameManager Instance { get; private set; }
 
-        [Header("难度")]
+        [Header("Difficulty")]
         [SerializeField] private int scorePerSpeedTier = 10;
 
-        [Header("击败玩家百分比（随机范围）")]
+        [Header("Beat percent range")]
         [SerializeField] private int minBeatPercent = 25;
         [SerializeField] private int maxBeatPercent = 98;
 
         public GameState State { get; private set; } = GameState.Ready;
         public int Score { get; private set; }
+        public int HighScore { get; private set; }
         public int BeatPercent { get; private set; }
+        public bool IsNewHighScore { get; private set; }
 
         public event System.Action<int> OnScoreChanged;
+        public event System.Action<int> OnHighScoreChanged;
         public event System.Action<GameState> OnStateChanged;
-        public event System.Action<int, int> OnGameOver; // score, beatPercent
+        public event System.Action<int, int, bool> OnGameOver;
+        public event System.Action OnSpeedIncreased;
+        public event System.Action OnCycleComplete;
 
         private BlockSpawner _spawner;
         private ColorManager _colorManager;
@@ -43,6 +50,8 @@ namespace PopDash
                 return;
             }
             Instance = this;
+
+            HighScore = PlayerPrefs.GetInt(HighScoreKey, 0);
         }
 
         private void Start()
@@ -51,14 +60,32 @@ namespace PopDash
             _colorManager = ColorManager.Instance;
             _audio = AudioManager.Instance;
 
-            // 短暂延迟后自动开始（也可改为点击"开始"按钮触发）
-            Invoke(nameof(StartGame), 0.5f);
+            EnsureCameraShake();
+            EnterReadyState();
+        }
+
+        private void EnsureCameraShake()
+        {
+            var cam = Camera.main;
+            if (cam != null && cam.GetComponent<CameraShake>() == null)
+                cam.gameObject.AddComponent<CameraShake>();
+        }
+
+        private void EnterReadyState()
+        {
+            State = GameState.Ready;
+            _spawner?.StopSpawning();
+            ClearRemainingBlocks();
+            OnHighScoreChanged?.Invoke(HighScore);
+            OnStateChanged?.Invoke(State);
+            _audio?.OnGameStateChanged(State);
         }
 
         public void StartGame()
         {
             Score = 0;
             BeatPercent = 0;
+            IsNewHighScore = false;
             State = GameState.Playing;
 
             _colorManager?.ResetSequence();
@@ -67,9 +94,9 @@ namespace PopDash
 
             OnScoreChanged?.Invoke(Score);
             OnStateChanged?.Invoke(State);
+            _audio?.OnGameStateChanged(State);
         }
 
-        /// <summary>方块被点击时由 Block 调用</summary>
         public void OnBlockClicked(Block block)
         {
             if (State != GameState.Playing || block == null)
@@ -86,18 +113,25 @@ namespace PopDash
             Score++;
             OnScoreChanged?.Invoke(Score);
 
-            _audio?.PlayCorrectSound();
-            block.PlayDestroyEffect(); // Block 自行播放消失动画后销毁
+            _audio?.PlayCorrectSound(_colorManager.CurrentIndex);
+            block.PlayDestroyEffect();
 
             _colorManager.AdvanceSequence();
 
+            if (_colorManager.CurrentIndex == 0)
+                OnCycleComplete?.Invoke();
+
             if (Score % scorePerSpeedTier == 0)
+            {
                 _spawner?.IncreaseDifficulty(Score);
+                OnSpeedIncreased?.Invoke();
+            }
         }
 
         private void HandleWrongClick()
         {
             _audio?.PlayWrongSound();
+            CameraShake.Instance?.Shake();
             EndGame();
         }
 
@@ -107,13 +141,24 @@ namespace PopDash
                 return;
 
             State = GameState.GameOver;
+
+            if (Score > HighScore)
+            {
+                HighScore = Score;
+                IsNewHighScore = true;
+                PlayerPrefs.SetInt(HighScoreKey, HighScore);
+                PlayerPrefs.Save();
+                OnHighScoreChanged?.Invoke(HighScore);
+            }
+
             BeatPercent = CalculateBeatPercent();
 
             _spawner?.StopSpawning();
             ClearRemainingBlocks();
 
             OnStateChanged?.Invoke(State);
-            OnGameOver?.Invoke(Score, BeatPercent);
+            OnGameOver?.Invoke(Score, BeatPercent, IsNewHighScore);
+            _audio?.OnGameStateChanged(State);
         }
 
         public void RestartGame()
@@ -129,10 +174,8 @@ namespace PopDash
                 Destroy(b.gameObject);
         }
 
-        /// <summary>根据得分生成"击败 XX% 玩家"的模拟百分比</summary>
         private int CalculateBeatPercent()
         {
-            // 分数越高，百分比倾向越高，再加随机波动
             float scoreFactor = Mathf.Clamp01(Score / 50f);
             int basePercent = Mathf.RoundToInt(Mathf.Lerp(minBeatPercent, maxBeatPercent, scoreFactor));
             int jitter = Random.Range(-8, 9);

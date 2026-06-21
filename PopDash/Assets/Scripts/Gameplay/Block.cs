@@ -7,6 +7,7 @@ namespace PopDash
     /// </summary>
     [RequireComponent(typeof(SpriteRenderer))]
     [RequireComponent(typeof(BoxCollider2D))]
+    [RequireComponent(typeof(BlockFall))]
     public class Block : MonoBehaviour
     {
         [Header("爆炸效果（可选）")]
@@ -23,19 +24,48 @@ namespace PopDash
             _spriteRenderer = GetComponent<SpriteRenderer>();
         }
 
-        public void Initialize(Color color, float size = 1f)
+        public void Initialize(Color color, float size = 1f, float fallSpeed = 2f)
         {
             BlockColor = color;
             _spriteRenderer.color = color;
-            transform.localScale = Vector3.one * size;
+            transform.localScale = Vector3.zero;
+
+            if (TryGetComponent(out BlockFall blockFall))
+                blockFall.SetFallSpeed(fallSpeed);
+
+            StartCoroutine(SpawnScaleIn(size));
         }
 
-        private void OnMouseDown()
+        private System.Collections.IEnumerator SpawnScaleIn(float targetSize)
+        {
+            const float duration = 0.18f;
+            float elapsed = 0f;
+            Vector3 target = Vector3.one * targetSize;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = elapsed / duration;
+                float eased = 1f - (1f - t) * (1f - t);
+                transform.localScale = target * eased;
+                yield return null;
+            }
+
+            transform.localScale = target;
+        }
+
+        /// <summary>由 TouchInputManager 或 OnMouseDown 调用</summary>
+        public void OnTapped()
         {
             if (_isDestroying)
                 return;
 
             GameManager.Instance?.OnBlockClicked(this);
+        }
+
+        private void OnMouseDown()
+        {
+            OnTapped();
         }
 
         /// <summary>正确点击时的消失动画</summary>
@@ -46,6 +76,11 @@ namespace PopDash
 
             _isDestroying = true;
             GetComponent<Collider2D>().enabled = false;
+
+            if (TryGetComponent(out BlockFall fall))
+                fall.enabled = false;
+
+            PopParticleEffect.Play(transform.position, BlockColor);
 
             if (explodeParticles != null)
             {

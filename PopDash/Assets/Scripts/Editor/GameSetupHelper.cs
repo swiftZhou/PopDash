@@ -1,16 +1,120 @@
 #if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace PopDash.Editor
 {
     /// <summary>
-    /// 菜单：PopDash → Create White Square Sprite
-    /// 一键生成方块用的白色正方形 Sprite
+    /// PopDash 编辑器快捷菜单
     /// </summary>
     public static class GameSetupHelper
     {
         private const string SpritePath = "Assets/Sprites/BlockSquare.png";
+        private const string BlockPrefabPath = "Assets/Prefabs/Block.prefab";
+
+        [MenuItem("PopDash/Setup Game Scene")]
+        public static void SetupGameScene()
+        {
+            EnsureBlockPrefabExists();
+
+            var managers = GameObject.Find("--- MANAGERS ---") ?? new GameObject("--- MANAGERS ---");
+
+            EnsureComponent<ColorManager>(managers.transform, "ColorManager");
+            EnsureComponent<GameManager>(managers.transform, "GameManager");
+            EnsureComponent<AudioManager>(managers.transform, "AudioManager");
+            EnsureComponent<TouchInputManager>(managers.transform, "TouchInputManager");
+
+            var spawner = EnsureComponent<BlockSpawner>(managers.transform, "BlockSpawner");
+            var blockPrefab = AssetDatabase.LoadAssetAtPath<Block>(BlockPrefabPath);
+            if (blockPrefab != null)
+            {
+                var so = new SerializedObject(spawner);
+                so.FindProperty("blockPrefab").objectReferenceValue = blockPrefab;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if (Object.FindObjectOfType<UIManager>() == null)
+            {
+                var uiGo = new GameObject("UIManager");
+                uiGo.AddComponent<UIManager>();
+            }
+
+            var bootstrap = Object.FindObjectOfType<GameBootstrap>();
+            if (bootstrap == null)
+            {
+                bootstrap = managers.AddComponent<GameBootstrap>();
+            }
+            if (blockPrefab != null)
+            {
+                var so = new SerializedObject(bootstrap);
+                so.FindProperty("blockPrefab").objectReferenceValue = blockPrefab;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            SetupCamera();
+
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            Debug.Log("[PopDash] Scene ready. Press Play → TAP TO START.");
+        }
+
+        private static void EnsureBlockPrefabExists()
+        {
+            if (AssetDatabase.LoadAssetAtPath<Block>(BlockPrefabPath) != null)
+                return;
+
+            if (AssetDatabase.LoadAssetAtPath<Sprite>(SpritePath) == null)
+                CreateBlockSquareSprite();
+
+            if (!AssetDatabase.IsValidFolder("Assets/Prefabs"))
+                AssetDatabase.CreateFolder("Assets", "Prefabs");
+
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpritePath);
+            var go = new GameObject("Block");
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            go.AddComponent<BoxCollider2D>();
+            go.AddComponent<BlockFall>();
+            go.AddComponent<Block>();
+
+            PrefabUtility.SaveAsPrefabAsset(go, BlockPrefabPath);
+            Object.DestroyImmediate(go);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[PopDash] 已自动创建 Block 预制体: {BlockPrefabPath}");
+        }
+
+        private static T EnsureComponent<T>(Transform parent, string name) where T : Component
+        {
+            var existingInScene = Object.FindObjectOfType<T>();
+            if (existingInScene != null)
+                return existingInScene;
+
+            var existing = parent.Find(name);
+            if (existing != null && existing.TryGetComponent(out T comp))
+                return comp;
+
+            if (existing != null)
+                return existing.gameObject.AddComponent<T>();
+
+            var go = new GameObject(name);
+            go.transform.SetParent(parent);
+            return go.AddComponent<T>();
+        }
+
+        private static void SetupCamera()
+        {
+            var cam = Camera.main;
+            if (cam == null)
+                return;
+
+            cam.orthographic = true;
+            cam.orthographicSize = 5f;
+            cam.backgroundColor = new Color(0.06f, 0.07f, 0.14f);
+
+            if (cam.GetComponent<CameraShake>() == null)
+                cam.gameObject.AddComponent<CameraShake>();
+        }
 
         [MenuItem("PopDash/Create Block Square Sprite")]
         public static void CreateBlockSquareSprite()
