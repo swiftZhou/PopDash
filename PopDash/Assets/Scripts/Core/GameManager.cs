@@ -46,6 +46,7 @@ namespace PopDash
         public int ComboCount { get; private set; }
         public int ComboMultiplier { get; private set; } = 1;
         public int CurrentLives { get; private set; }
+        public bool isRevived;
 
         public event System.Action<int> OnScoreChanged;
         public event System.Action<int> OnHighScoreChanged;
@@ -59,6 +60,7 @@ namespace PopDash
         public event System.Action OnLifeLost;
         public event System.Action OnDualModeStarted;
         public event System.Action OnDualModeClear;
+        public event System.Action OnPlayerRevived;
 
         private BlockSpawner _spawner;
         private ColorManager _colorManager;
@@ -118,6 +120,7 @@ namespace PopDash
             Score = 0;
             BeatPercent = 0;
             IsNewHighScore = false;
+            isRevived = false;
             CurrentLives = maxLives;
             ResetCombo();
             _nextDualScoreThreshold = dualModeScoreInterval;
@@ -292,8 +295,28 @@ namespace PopDash
 
         public void RestartGame()
         {
+            isRevived = false;
             ClearRemainingBlocks();
             StartGame();
+        }
+
+        /// <summary>Rewarded ad revive — keeps score/combo, grants one life, resumes play.</summary>
+        public void RevivePlayer()
+        {
+            if (State != GameState.GameOver)
+                return;
+
+            isRevived = true;
+            CurrentLives = 1;
+            State = GameState.Playing;
+            Time.timeScale = 1f;
+
+            _spawner?.StartSpawning();
+
+            OnLivesChanged?.Invoke(CurrentLives, maxLives);
+            OnStateChanged?.Invoke(State);
+            _audio?.OnGameStateChanged(State);
+            OnPlayerRevived?.Invoke();
         }
 
         private void ClearRemainingBlocks()

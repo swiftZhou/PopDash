@@ -28,6 +28,17 @@ namespace PopDash
             Flash(new Color(1f, 0.12f, 0.12f, startAlpha));
         }
 
+        public void Clear()
+        {
+            if (_routine != null)
+            {
+                StopCoroutine(_routine);
+                _routine = null;
+            }
+
+            SetAlpha(0f);
+        }
+
         public void Flash(Color color)
         {
             if (overlay == null)
@@ -44,7 +55,7 @@ namespace PopDash
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                elapsed += Time.deltaTime;
+                elapsed += Time.unscaledDeltaTime;
                 float t = elapsed / duration;
                 SetColor(new Color(color.r, color.g, color.b, color.a * (1f - t)));
                 yield return null;
@@ -52,6 +63,16 @@ namespace PopDash
 
             SetAlpha(0f);
             _routine = null;
+        }
+
+        private void OnDisable()
+        {
+            Clear();
+        }
+
+        private void OnEnable()
+        {
+            Clear();
         }
 
         private void SetColor(Color c)

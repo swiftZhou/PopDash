@@ -21,6 +21,7 @@ namespace PopDash
             scaler.referenceResolution = new Vector2(1080, 1920);
             scaler.matchWidthOrHeight = 0.5f;
             canvasGo.AddComponent<GraphicRaycaster>();
+            canvasGo.AddComponent<RuntimeUiBuildVersion>();
 
             var safeArea = CreateSafeAreaRoot(canvasGo.transform);
 
@@ -33,18 +34,26 @@ namespace PopDash
 
             uiManager.gameObject.transform.SetParent(safeArea, false);
 
-            var startPanel = BuildStartPanel(safeArea, out var startBestText, out var startButton);
+            var startPanel = BuildStartPanel(safeArea,
+                out var startBestText, out var startButton, out var soundToggle, out var settingsButton,
+                out var privacyButton);
             var gameplayHud = BuildGameplayHud(safeArea,
                 out var scoreText, out var highScoreText, out var comboMultiplierText,
                 out var livesDisplay, out var screenFlash,
                 out var nextColorText, out var indicator, out var toastText);
             var gameOverPanel = BuildGameOverPanel(safeArea,
-                out var finalScoreText, out var beatPercentText, out var newHighScoreText, out var restartButton);
+                out var finalScoreText, out var gameOverBestText, out var beatPercentText,
+                out var newHighScoreText, out var restartButton, out var reviveAdButton);
+
+            var settingsPanel = BuildSettingsPanel(safeArea,
+                out var settingsRemoveAdsButton, out var settingsRestoreButton, out var settingsCloseButton,
+                out var settingsPriceText);
+            var purchaseLoadingPanel = BuildPurchaseLoadingPanel(safeArea);
 
             gameOverPanel.SetActive(false);
             gameplayHud.SetActive(false);
-
-            var soundToggle = BuildSoundToggle(safeArea);
+            settingsPanel.SetActive(false);
+            purchaseLoadingPanel.SetActive(false);
 
             uiManager.BindReferences(
                 startPanel, gameplayHud, gameOverPanel,
@@ -52,8 +61,15 @@ namespace PopDash
                 nextColorText, indicator, toastText,
                 startBestText, startButton,
                 finalScoreText, beatPercentText, newHighScoreText, restartButton,
+                gameOverBestText,
                 soundToggle
             );
+
+            uiManager.BindMonetizationReferences(
+                reviveAdButton, privacyButton,
+                settingsButton, settingsPanel,
+                settingsRemoveAdsButton, settingsRestoreButton, settingsCloseButton,
+                settingsPriceText, purchaseLoadingPanel);
         }
 
         private static Transform CreateSafeAreaRoot(Transform canvas)
@@ -69,44 +85,61 @@ namespace PopDash
             return go.transform;
         }
 
-        private static Button BuildSoundToggle(Transform parent)
-        {
-            var button = NeonCrystalUI.CreateCapsuleButton(parent, "SoundToggleButton", UITexts.SoundOn,
-                Vector2.zero, new Vector2(220, 56), anchorTop: true);
-
-            var rect = button.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(1f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(1f, 1f);
-            rect.anchoredPosition = new Vector2(-16f, -8f);
-
-            return button;
-        }
-
         private static GameObject BuildStartPanel(Transform parent,
-            out TextMeshProUGUI bestText, out Button startButton)
+            out TextMeshProUGUI bestText, out Button startButton,
+            out Button soundToggle, out Button settingsButton, out Button privacyPolicyButton)
         {
             var panel = NeonCrystalUI.CreateGlassPanel(parent, "StartPanel", transparent: true);
 
             NeonCrystalUI.StyleText(
                 CreateTextRaw(panel.transform, "TitleText", UITexts.GameTitle, 88,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 280)),
-                88, GameTheme.Primary, titleGlow: true);
+                88, GameTheme.TextPrimary, titleGlow: false);
+            var titleText = panel.transform.Find("TitleText")?.GetComponent<TextMeshProUGUI>();
+            if (titleText != null)
+                NeonCrystalUI.ApplyTitleNeonGlow(titleText, GameTheme.NeonPink);
 
-            NeonCrystalUI.StyleText(
+            NeonCrystalUI.StyleMutedMenuText(
                 CreateTextRaw(panel.transform, "HowToPlayText", UITexts.HowToPlay, 34,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 80)),
-                34, GameTheme.MutedText);
+                34, GameTheme.MenuHintText);
 
-            bestText = NeonCrystalUI.StyleText(
-                CreateTextRaw(panel.transform, "StartBestText", UITexts.HighScore(0), 40,
+            bestText = NeonCrystalUI.StyleBestScoreText(
+                CreateTextRaw(panel.transform, "StartBestText", UITexts.HighScoreRich(0), 40,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -20)),
-                40, GameTheme.BodyText);
+                40);
+
+            const float startCenterY = -160f;
+            const float startHeight = 100f;
+            const float fullWidth = 460f;
+            const float rowGap = 14f;
+            var fullSize = new Vector2(fullWidth, startHeight);
+            var soundRowY = startCenterY - startHeight * 0.5f - rowGap - startHeight * 0.5f;
+            var settingsRowY = soundRowY - startHeight * 0.5f - rowGap - startHeight * 0.5f;
 
             startButton = NeonCrystalUI.CreateCapsuleButton(panel.transform, "StartButton", UITexts.TapToStart,
-                new Vector2(0, -160), new Vector2(460, 100));
+                new Vector2(0, startCenterY), fullSize);
+
+            soundToggle = NeonCrystalUI.CreateCapsuleButton(panel.transform, "SoundToggleButton", UITexts.SoundOn,
+                new Vector2(0, soundRowY), fullSize);
+
+            settingsButton = NeonCrystalUI.CreateCapsuleButton(panel.transform, "SettingsButton", UITexts.Settings,
+                new Vector2(0, settingsRowY), fullSize);
+
+            StyleStartMenuButtonLabel(startButton, 38);
+            StyleStartMenuButtonLabel(soundToggle, 38);
+            StyleStartMenuButtonLabel(settingsButton, 32);
+
+            privacyPolicyButton = BuildPrivacyPolicyButton(panel.transform);
 
             return panel;
+        }
+
+        private static void StyleStartMenuButtonLabel(Button button, int fontSize)
+        {
+            var label = button.GetComponentInChildren<TextMeshProUGUI>();
+            if (label != null)
+                NeonCrystalUI.StyleText(label, fontSize, GameTheme.TextPrimary, titleGlow: false);
         }
 
         private static GameObject BuildGameplayHud(Transform parent,
@@ -217,7 +250,7 @@ namespace PopDash
             boxRect.anchorMax = new Vector2(0.5f, 1f);
             boxRect.pivot = new Vector2(0.5f, 1f);
             boxRect.anchoredPosition = new Vector2(0, -148);
-            boxRect.sizeDelta = new Vector2(520, 150);
+            boxRect.sizeDelta = new Vector2(720, 150);
 
             var punch = hintBox.AddComponent<UIScalePunch>();
             punch.Configure(punchScale: 1.1f, duration: 0.14f);
@@ -293,8 +326,10 @@ namespace PopDash
                     UITexts.ColorName(0).ToUpperInvariant(), 40,
                     new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -118)),
                 40, GameColors.Pink, titleGlow: true, glowColor: GameColors.Pink);
+            nextColorText.enableWordWrapping = false;
+            nextColorText.overflowMode = TextOverflowModes.Overflow;
             var nameRect = nextColorText.GetComponent<RectTransform>();
-            nameRect.sizeDelta = new Vector2(480, 72);
+            nameRect.sizeDelta = new Vector2(700, 72);
 
             var lineGo = new GameObject("AccentLine");
             lineGo.transform.SetParent(hintBox.transform, false);
@@ -313,36 +348,218 @@ namespace PopDash
         }
 
         private static GameObject BuildGameOverPanel(Transform parent,
-            out TextMeshProUGUI finalScoreText, out TextMeshProUGUI beatPercentText,
-            out TextMeshProUGUI newHighScoreText, out Button restartButton)
+            out TextMeshProUGUI finalScoreText, out TextMeshProUGUI gameOverBestText,
+            out TextMeshProUGUI beatPercentText, out TextMeshProUGUI newHighScoreText,
+            out Button restartButton, out Button reviveAdButton)
         {
+            const float fullWidth = 480f;
+            const float reviveHeight = 100f;
+            const float secondaryHeight = 80f;
+            var reviveSize = new Vector2(fullWidth, reviveHeight);
+            var secondarySize = new Vector2(400f, secondaryHeight);
+
             var panel = NeonCrystalUI.CreateGlassPanel(parent, "GameOverPanel");
             var overlay = panel.GetComponent<Image>();
-            overlay.color = GameTheme.Overlay;
+            overlay.color = GameTheme.SettingsDimmer;
 
-            finalScoreText = NeonCrystalUI.StyleText(
-                CreateTextRaw(panel.transform, "FinalScoreText", UITexts.FinalScore(0), 60,
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 120)),
-                60, GameTheme.BodyText, titleGlow: true);
+            finalScoreText = NeonCrystalUI.StyleMutedMenuText(
+                CreateTextRaw(panel.transform, "FinalScoreText", UITexts.FinalScore(0), 64,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 200),
+                    new Vector2(720f, 90f)),
+                64, GameTheme.TextPrimary);
 
-            beatPercentText = NeonCrystalUI.StyleText(
-                CreateTextRaw(panel.transform, "BeatPercentText", UITexts.BeatPercent(0), 42,
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 40)),
-                42, GameTheme.MutedText);
+            gameOverBestText = NeonCrystalUI.StyleBestScoreText(
+                CreateTextRaw(panel.transform, "GameOverBestText", UITexts.HighScoreRich(0), 44,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 130),
+                    new Vector2(720f, 70f)),
+                44);
+
+            beatPercentText = NeonCrystalUI.StyleMutedMenuText(
+                CreateTextRaw(panel.transform, "BeatPercentText", UITexts.BeatPercent(0), 30,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 75),
+                    new Vector2(720f, 60f)),
+                30, GameTheme.MenuHintText);
 
             newHighScoreText = NeonCrystalUI.StyleText(
-                CreateTextRaw(panel.transform, "NewHighScoreText", UITexts.NewHighScore, 44,
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -30)),
-                44, GameTheme.ToastGold, titleGlow: true);
+                CreateTextRaw(panel.transform, "NewHighScoreText", UITexts.NewHighScore, 52,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 10),
+                    new Vector2(720f, 70f)),
+                52, GameTheme.ToastGold, titleGlow: false);
+            newHighScoreText.outlineWidth = 0f;
 
-            restartButton = NeonCrystalUI.CreateCapsuleButton(panel.transform, "RestartButton", UITexts.RestartButton,
-                new Vector2(0, -140), new Vector2(360, 96));
+            reviveAdButton = NeonCrystalUI.CreateCapsuleButton(panel.transform, "ReviveAdButton",
+                UITexts.WatchAdToRevive,
+                new Vector2(0, -70), reviveSize);
+            var reviveLabel = reviveAdButton.GetComponentInChildren<TextMeshProUGUI>();
+            if (reviveLabel != null)
+                NeonCrystalUI.StyleText(reviveLabel, 36, GameTheme.TextPrimary, titleGlow: false);
+            reviveAdButton.gameObject.AddComponent<UIBreathScale>();
+
+            restartButton = NeonCrystalUI.CreateGameOverSecondaryButton(panel.transform, "RestartButton",
+                UITexts.RestartButton,
+                new Vector2(0, -195), secondarySize, fontSize: 32);
 
             return panel;
         }
 
+        private static GameObject BuildSettingsPanel(Transform parent,
+            out Button removeAdsButton, out Button restoreButton, out Button closeButton,
+            out TextMeshProUGUI priceText)
+        {
+            const int modalW = 540;
+            const int modalH = 560;
+            const float btnHeight = 72f;
+            const float btnGap = 14f;
+            const float primaryWidth = 480f;
+            const float secondaryWidth = 420f;
+            var primarySize = new Vector2(primaryWidth, btnHeight);
+            var secondarySize = new Vector2(secondaryWidth, btnHeight);
+
+            var panel = NeonCrystalUI.CreateGlassPanel(parent, "SettingsPanel", transparent: true);
+
+            var dimmerGo = new GameObject("SettingsDimmer");
+            dimmerGo.transform.SetParent(panel.transform, false);
+            StretchToParent(dimmerGo);
+            var dimmer = dimmerGo.AddComponent<Image>();
+            dimmer.sprite = NeonCrystalSprites.SolidWhite;
+            dimmer.type = Image.Type.Simple;
+            dimmer.color = GameTheme.SettingsDimmer;
+            dimmer.raycastTarget = true;
+
+            var boxGo = new GameObject("SettingsBox");
+            boxGo.transform.SetParent(panel.transform, false);
+            var boxRect = boxGo.AddComponent<RectTransform>();
+            boxRect.anchorMin = new Vector2(0.5f, 0.5f);
+            boxRect.anchorMax = new Vector2(0.5f, 0.5f);
+            boxRect.pivot = new Vector2(0.5f, 0.5f);
+            boxRect.anchoredPosition = Vector2.zero;
+            boxRect.sizeDelta = new Vector2(modalW, modalH);
+
+            var backingGo = new GameObject("Backing");
+            backingGo.transform.SetParent(boxGo.transform, false);
+            StretchToParent(backingGo);
+            var boxBacking = backingGo.AddComponent<Image>();
+            boxBacking.sprite = NeonCrystalSprites.SolidWhite;
+            boxBacking.type = Image.Type.Simple;
+            boxBacking.color = GameTheme.ModalPanelFill;
+            boxBacking.raycastTarget = false;
+
+            NeonCrystalUI.ApplyModalPanel(boxGo, modalW, modalH, alpha: 1f);
+
+            NeonCrystalUI.StyleText(
+                CreateTextRaw(boxGo.transform, "SettingsTitle", UITexts.SettingsTitle, 48,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 220)),
+                48, GameTheme.SettingsTitleText, titleGlow: true, glowColor: GameTheme.SettingsTitleText);
+            var titleTmp = boxGo.transform.Find("SettingsTitle")?.GetComponent<TextMeshProUGUI>();
+            if (titleTmp != null)
+                titleTmp.outlineWidth = 0f;
+
+            NeonCrystalUI.StyleSettingsBodyText(
+                CreateTextRaw(boxGo.transform, "SettingsSubtitle", UITexts.RemoveAdsSubtitle, 26,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 150),
+                    new Vector2(480f, 100f)),
+                26);
+
+            priceText = NeonCrystalUI.StyleSettingsPriceText(
+                CreateTextRaw(boxGo.transform, "SettingsPriceText", UITexts.RemoveAdsPriceFallback, 56,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 72),
+                    new Vector2(480f, 80f)),
+                56);
+
+            var purchaseY = -8f;
+            var restoreY = purchaseY - btnHeight * 0.5f - btnGap - btnHeight * 0.5f;
+            var closeY = restoreY - btnHeight * 0.5f - btnGap - btnHeight * 0.5f;
+
+            removeAdsButton = NeonCrystalUI.CreateCapsuleButton(boxGo.transform, "SettingsRemoveAdsButton",
+                UITexts.RemoveAds,
+                new Vector2(0, purchaseY), primarySize);
+
+            var removeAdsLabel = removeAdsButton.GetComponentInChildren<TextMeshProUGUI>();
+            if (removeAdsLabel != null)
+                NeonCrystalUI.StyleText(removeAdsLabel, 32, GameTheme.TextPrimary, titleGlow: false);
+
+            restoreButton = NeonCrystalUI.CreateDimActionButton(boxGo.transform, "SettingsRestoreButton",
+                UITexts.RestorePurchases,
+                new Vector2(0, restoreY), secondarySize, fontSize: 28);
+
+            closeButton = NeonCrystalUI.CreateDimActionButton(boxGo.transform, "SettingsCloseButton",
+                UITexts.Close,
+                new Vector2(0, closeY), secondarySize, fontSize: 28);
+
+            panel.SetActive(false);
+            return panel;
+        }
+
+        private static GameObject BuildPurchaseLoadingPanel(Transform parent)
+        {
+            var panel = new GameObject("PurchaseLoadingPanel");
+            panel.transform.SetParent(parent, false);
+            StretchToParent(panel);
+
+            var dimmer = panel.AddComponent<Image>();
+            dimmer.sprite = NeonCrystalSprites.SolidWhite;
+            dimmer.type = Image.Type.Simple;
+            dimmer.color = GameTheme.SettingsDimmer;
+            dimmer.raycastTarget = true;
+
+            var boxGo = new GameObject("LoadingBox");
+            boxGo.transform.SetParent(panel.transform, false);
+            var boxRect = boxGo.AddComponent<RectTransform>();
+            boxRect.anchorMin = new Vector2(0.5f, 0.5f);
+            boxRect.anchorMax = new Vector2(0.5f, 0.5f);
+            boxRect.pivot = new Vector2(0.5f, 0.5f);
+            boxRect.anchoredPosition = Vector2.zero;
+            boxRect.sizeDelta = new Vector2(520f, 220f);
+
+            var backing = boxGo.AddComponent<Image>();
+            backing.sprite = NeonCrystalSprites.SolidWhite;
+            backing.type = Image.Type.Simple;
+            backing.color = new Color(0.145f, 0.145f, 0.196f, 0.98f);
+            backing.raycastTarget = true;
+
+            NeonCrystalUI.StyleText(
+                CreateTextRaw(boxGo.transform, "PurchaseLoadingText", UITexts.ProcessingPurchase, 36,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
+                    new Vector2(460f, 120f)),
+                36, GameTheme.TextPrimary, titleGlow: false);
+
+            return panel;
+        }
+
+        private static void StretchToParent(GameObject go)
+        {
+            var rect = go.AddComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        private static Button BuildPrivacyPolicyButton(Transform parent)
+        {
+            var go = new GameObject("PrivacyPolicyButton");
+            go.transform.SetParent(parent, false);
+
+            var button = go.AddComponent<Button>();
+            var text = go.AddComponent<TextMeshProUGUI>();
+            NeonCrystalUI.StyleText(text, 22, GameTheme.PrivacyPolicyText, titleGlow: false);
+            text.outlineWidth = 0f;
+            text.text = UITexts.PrivacyPolicy;
+            text.raycastTarget = true;
+
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0f);
+            rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 24f);
+            rect.sizeDelta = new Vector2(320f, 48f);
+
+            button.targetGraphic = text;
+            return button;
+        }
+
         private static TextMeshProUGUI CreateTextRaw(Transform parent, string name, string content, int fontSize,
-            Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos)
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2? sizeDelta = null)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -354,7 +571,7 @@ namespace PopDash
             rect.anchorMax = anchorMax;
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = anchoredPos;
-            rect.sizeDelta = new Vector2(900, 120);
+            rect.sizeDelta = sizeDelta ?? new Vector2(900, 120);
             return text;
         }
     }

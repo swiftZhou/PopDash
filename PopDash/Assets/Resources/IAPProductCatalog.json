@@ -1,0 +1,30 @@
+{
+  "appleSKU": "",
+  "appleTeamID": "",
+  "enableCodelessAutoInitialization": false,
+  "enableUnityAnalyticsEvents": false,
+  "products": [
+    {
+      "id": "com.popdash.removeads",
+      "type": 1,
+      "storeIDs": [],
+      "defaultDescription": {
+        "googleLocale": "en_US",
+        "title": "Remove Ads",
+        "description": "Remove all ads permanently for a one-time purchase."
+      },
+      "screenshotPath": "",
+      "applePriceTier": 2,
+      "googlePrice": {
+        "data": [0, 1990000],
+        "num": 1.99
+      },
+      "pricingTemplateID": "",
+      "descriptions": [],
+      "udpPrice": {
+        "data": [0, 0],
+        "num": 0.0
+      }
+    }
+  ]
+}

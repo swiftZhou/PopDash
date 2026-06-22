@@ -19,11 +19,37 @@ namespace PopDash
             Configure();
         }
 
+        private void Start()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnStateChanged += OnGameStateChanged;
+                OnGameStateChanged(GameManager.Instance.State);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (GameManager.Instance != null)
+                GameManager.Instance.OnStateChanged -= OnGameStateChanged;
+        }
+
+        private void OnGameStateChanged(GameState state)
+        {
+            if (_ps == null)
+                return;
+
+            if (state == GameState.Ready || state == GameState.GameOver)
+                _ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            else if (!_ps.isPlaying)
+                _ps.Play();
+        }
+
         private void Configure()
         {
             var main = _ps.main;
             main.loop = true;
-            main.playOnAwake = true;
+            main.playOnAwake = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(12f, 22f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(driftSpeed * 0.4f, driftSpeed);
             main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.14f);

@@ -13,12 +13,16 @@ namespace PopDash
         {
             GameTheme.ApplyCameraBackground(Camera.main);
 
-            EnsureManager<ColorManager>("ColorManager");
-            EnsureManager<GameManager>("GameManager");
-            EnsureManager<AudioManager>("AudioManager");
-            EnsureManager<TouchInputManager>("TouchInputManager");
+            var managersRoot = EnsureManagersRoot();
 
-            var spawner = EnsureManager<BlockSpawner>("BlockSpawner");
+            EnsureManager<ColorManager>(managersRoot, "ColorManager");
+            EnsureManager<GameManager>(managersRoot, "GameManager");
+            EnsureManager<AudioManager>(managersRoot, "AudioManager");
+            EnsureManager<TouchInputManager>(managersRoot, "TouchInputManager");
+            EnsureManager<AdManager>(managersRoot, "AdManager");
+            EnsureManager<IAPManager>(managersRoot, "IAPManager");
+
+            var spawner = EnsureManager<BlockSpawner>(managersRoot, "BlockSpawner");
             if (blockPrefab != null)
                 spawner.SetBlockPrefab(blockPrefab);
 
@@ -29,17 +33,24 @@ namespace PopDash
             }
         }
 
-        private static T EnsureManager<T>(string objectName) where T : Component
+        private static GameObject EnsureManagersRoot()
+        {
+            var root = GameObject.Find("--- MANAGERS ---");
+            if (root == null)
+                root = new GameObject("--- MANAGERS ---");
+
+            if (root.transform.parent != null)
+                root.transform.SetParent(null);
+
+            DontDestroyOnLoad(root);
+            return root;
+        }
+
+        private static T EnsureManager<T>(GameObject parent, string objectName) where T : Component
         {
             var existing = FindObjectOfType<T>();
             if (existing != null)
                 return existing;
-
-            var parent = GameObject.Find("--- MANAGERS ---");
-            if (parent == null)
-            {
-                parent = new GameObject("--- MANAGERS ---");
-            }
 
             var child = new GameObject(objectName);
             child.transform.SetParent(parent.transform);

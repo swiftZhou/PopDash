@@ -34,10 +34,22 @@ namespace PopDash
 
         [Header("Game over UI")]
         [SerializeField] private TextMeshProUGUI finalScoreText;
+        [SerializeField] private TextMeshProUGUI gameOverBestText;
         [SerializeField] private TextMeshProUGUI beatPercentText;
         [SerializeField] private TextMeshProUGUI newHighScoreText;
         [SerializeField] private Button restartButton;
         [SerializeField] private Button soundToggleButton;
+        [SerializeField] private Button reviveAdButton;
+        [SerializeField] private Button privacyPolicyButton;
+
+        [Header("Settings")]
+        [SerializeField] private Button settingsButton;
+        [SerializeField] private GameObject settingsPanel;
+        [SerializeField] private Button settingsRemoveAdsButton;
+        [SerializeField] private Button settingsRestoreButton;
+        [SerializeField] private Button settingsCloseButton;
+        [SerializeField] private TextMeshProUGUI settingsPriceText;
+        [SerializeField] private GameObject purchaseLoadingPanel;
 
         private UIScalePunch _scorePunch;
         private UIScalePunch _comboPunch;
@@ -48,8 +60,93 @@ namespace PopDash
 
         private void Awake()
         {
-            if (autoCreateUI && scoreText == null)
+            if (!autoCreateUI)
+                return;
+
+            if (ShouldRebuildRuntimeUi())
+            {
+                DestroyExistingRuntimeCanvases();
                 RuntimeUIBuilder.Build(this);
+            }
+
+            RemoveLegacyGameOverRemoveAdsLink();
+        }
+
+        private static bool ShouldRebuildRuntimeUi(UIManager ui)
+        {
+            if (ui == null || ui.scoreText == null)
+                return true;
+
+            if (GameObject.Find("RemoveAdsGameOverButton") != null)
+                return true;
+
+            var version = Object.FindObjectOfType<RuntimeUiBuildVersion>();
+            return version == null || version.Version < RuntimeUiBuildVersion.Current;
+        }
+
+        private bool ShouldRebuildRuntimeUi() => ShouldRebuildRuntimeUi(this);
+
+        private static void DestroyExistingRuntimeCanvases()
+        {
+            var uiManager = Object.FindObjectOfType<UIManager>();
+
+            var versions = Object.FindObjectsOfType<RuntimeUiBuildVersion>();
+            foreach (var marker in versions)
+            {
+                if (marker == null)
+                    continue;
+
+                if (uiManager != null)
+                    uiManager.transform.SetParent(null);
+
+                var canvas = marker.GetComponent<Canvas>();
+                if (canvas != null)
+                    Object.Destroy(canvas.gameObject);
+            }
+
+            var legacy = GameObject.Find("RemoveAdsGameOverButton");
+            if (legacy == null)
+                return;
+
+            var legacyCanvas = legacy.GetComponentInParent<Canvas>();
+            if (legacyCanvas == null)
+                return;
+
+            if (uiManager != null)
+                uiManager.transform.SetParent(null);
+
+            Object.Destroy(legacyCanvas.gameObject);
+        }
+
+        private void RemoveLegacyGameOverRemoveAdsLink()
+        {
+            var legacy = GameObject.Find("RemoveAdsGameOverButton");
+            if (legacy != null)
+                Destroy(legacy);
+
+            if (gameOverPanel == null)
+                return;
+
+            var named = gameOverPanel.transform.Find("RemoveAdsGameOverButton");
+            if (named != null)
+                Destroy(named.gameObject);
+
+            foreach (var label in gameOverPanel.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (label == null || string.IsNullOrEmpty(label.text))
+                    continue;
+
+                if (!label.text.StartsWith("Remove Ads", System.StringComparison.Ordinal))
+                    continue;
+
+                var root = label.GetComponent<Button>() != null
+                    ? label.gameObject
+                    : label.transform.parent != null && label.transform.parent.GetComponent<Button>() != null
+                        ? label.transform.parent.gameObject
+                        : label.gameObject;
+
+                Destroy(root);
+            }
         }
 
         private void Start()
@@ -74,6 +171,35 @@ namespace PopDash
 
             if (soundToggleButton != null)
                 soundToggleButton.onClick.AddListener(OnSoundToggleClicked);
+
+            if (reviveAdButton != null)
+                reviveAdButton.onClick.AddListener(OnReviveAdClicked);
+
+            if (privacyPolicyButton != null)
+                privacyPolicyButton.onClick.AddListener(OnPrivacyPolicyClicked);
+
+            if (settingsButton != null)
+                settingsButton.onClick.AddListener(OnSettingsClicked);
+
+            if (settingsRemoveAdsButton != null)
+                settingsRemoveAdsButton.onClick.AddListener(OnSettingsRemoveAdsClicked);
+
+            if (settingsRestoreButton != null)
+                settingsRestoreButton.onClick.AddListener(OnRestorePurchasesClicked);
+
+            if (settingsCloseButton != null)
+                settingsCloseButton.onClick.AddListener(OnSettingsCloseClicked);
+
+            if (AdManager.Instance != null)
+                AdManager.Instance.OnAdsRemoved += RefreshMonetizationButtons;
+
+            if (IAPManager.Instance != null)
+            {
+                IAPManager.Instance.OnRemoveAdsPurchased += RefreshMonetizationButtons;
+                IAPManager.Instance.OnPurchaseFlowStarted += OnPurchaseFlowStarted;
+                IAPManager.Instance.OnPurchaseFlowSucceeded += OnPurchaseFlowSucceeded;
+                IAPManager.Instance.OnPurchaseFlowFailed += OnPurchaseFlowFailed;
+            }
 
             if (scoreText != null)
                 _scorePunch = scoreText.GetComponent<UIScalePunch>();
@@ -110,6 +236,7 @@ namespace PopDash
                 GameManager.Instance.OnLivesChanged += UpdateLivesDisplay;
                 GameManager.Instance.OnLifeLost += OnLifeLost;
                 GameManager.Instance.OnDualModeClear += ShowDualModeClearToast;
+                GameManager.Instance.OnPlayerRevived += OnPlayerRevived;
             }
 
             if (ColorManager.Instance != null)
@@ -131,6 +258,12 @@ namespace PopDash
                 OnGameStateChanged(GameManager.Instance.State);
         }
 
+        private void OnApplicationPause(bool paused)
+        {
+            if (!paused)
+                screenFlash?.Clear();
+        }
+
         private void OnDestroy()
         {
             if (GameManager.Instance != null)
@@ -146,6 +279,18 @@ namespace PopDash
                 GameManager.Instance.OnLivesChanged -= UpdateLivesDisplay;
                 GameManager.Instance.OnLifeLost -= OnLifeLost;
                 GameManager.Instance.OnDualModeClear -= ShowDualModeClearToast;
+                GameManager.Instance.OnPlayerRevived -= OnPlayerRevived;
+            }
+
+            if (AdManager.Instance != null)
+                AdManager.Instance.OnAdsRemoved -= RefreshMonetizationButtons;
+
+            if (IAPManager.Instance != null)
+            {
+                IAPManager.Instance.OnRemoveAdsPurchased -= RefreshMonetizationButtons;
+                IAPManager.Instance.OnPurchaseFlowStarted -= OnPurchaseFlowStarted;
+                IAPManager.Instance.OnPurchaseFlowSucceeded -= OnPurchaseFlowSucceeded;
+                IAPManager.Instance.OnPurchaseFlowFailed -= OnPurchaseFlowFailed;
             }
 
             if (AudioManager.Instance != null)
@@ -178,6 +323,7 @@ namespace PopDash
             TextMeshProUGUI beatPercent,
             TextMeshProUGUI newHighScore,
             Button restart,
+            TextMeshProUGUI gameOverBest,
             Button soundToggle)
         {
             startPanel = startPanelGo;
@@ -197,7 +343,32 @@ namespace PopDash
             beatPercentText = beatPercent;
             newHighScoreText = newHighScore;
             restartButton = restart;
+            gameOverBestText = gameOverBest;
             soundToggleButton = soundToggle;
+        }
+
+        public void BindMonetizationReferences(
+            Button reviveAd,
+            Button privacyPolicy,
+            Button settingsGear,
+            GameObject settingsPanelGo,
+            Button settingsRemoveAds,
+            Button settingsRestore,
+            Button settingsClose,
+            TextMeshProUGUI settingsPrice,
+            GameObject purchaseLoadingPanelGo)
+        {
+            reviveAdButton = reviveAd;
+            privacyPolicyButton = privacyPolicy;
+            settingsButton = settingsGear;
+            settingsPanel = settingsPanelGo;
+            settingsRemoveAdsButton = settingsRemoveAds;
+            settingsRestoreButton = settingsRestore;
+            settingsCloseButton = settingsClose;
+            settingsPriceText = settingsPrice;
+            purchaseLoadingPanel = purchaseLoadingPanelGo;
+
+            RefreshMonetizationButtons();
         }
 
         private void OnGameStateChanged(GameState state)
@@ -205,8 +376,14 @@ namespace PopDash
             if (startPanel != null)
                 startPanel.SetActive(state == GameState.Ready);
 
+            if (privacyPolicyButton != null)
+                privacyPolicyButton.gameObject.SetActive(state == GameState.Ready);
+
+            if (state == GameState.Playing)
+                screenFlash?.Clear();
+
             if (gameplayHud != null)
-                gameplayHud.SetActive(state == GameState.Playing || state == GameState.GameOver);
+                gameplayHud.SetActive(state == GameState.Playing);
 
             if (gameOverPanel != null && state != GameState.GameOver)
                 gameOverPanel.SetActive(false);
@@ -214,8 +391,15 @@ namespace PopDash
             if (livesDisplay != null)
                 livesDisplay.gameObject.SetActive(state == GameState.Playing);
 
+            if (settingsPanel != null && state != GameState.Ready)
+                settingsPanel.SetActive(false);
+
             if (state == GameState.Ready)
+            {
                 UpdateHighScore(GameManager.Instance != null ? GameManager.Instance.HighScore : 0);
+                if (settingsPanel != null)
+                    settingsPanel.SetActive(false);
+            }
 
             if (state == GameState.Playing && ColorManager.Instance != null)
                 RefreshColorHint();
@@ -310,7 +494,7 @@ namespace PopDash
                 highScoreText.text = UITexts.HighScore(highScore);
 
             if (startBestText != null)
-                startBestText.text = UITexts.HighScore(highScore);
+                startBestText.text = UITexts.HighScoreRich(highScore);
         }
 
         private void UpdateNextColorHint(Color color, string colorName)
@@ -358,20 +542,139 @@ namespace PopDash
 
         private void ShowGameOver(int score, int beatPercent, bool isNewHighScore)
         {
-            if (livesDisplay != null)
-                livesDisplay.gameObject.SetActive(false);
+            if (gameplayHud != null)
+                gameplayHud.SetActive(false);
 
             if (gameOverPanel != null)
                 gameOverPanel.SetActive(true);
 
+            screenFlash?.Clear();
+
             if (finalScoreText != null)
                 finalScoreText.text = UITexts.FinalScore(score);
+
+            if (gameOverBestText != null)
+            {
+                var best = GameManager.Instance != null ? GameManager.Instance.HighScore : score;
+                gameOverBestText.text = UITexts.HighScoreRich(best);
+            }
 
             if (beatPercentText != null)
                 beatPercentText.text = UITexts.BeatPercent(beatPercent);
 
             if (newHighScoreText != null)
                 newHighScoreText.gameObject.SetActive(isNewHighScore);
+
+            RemoveLegacyGameOverRemoveAdsLink();
+
+            if (settingsPanel != null)
+                settingsPanel.SetActive(false);
+
+            if (!MonetizationSettings.HasRemovedAds)
+                AdManager.Instance?.LoadInterstitial();
+
+            RefreshMonetizationButtons();
+        }
+
+        private void OnPlayerRevived()
+        {
+            screenFlash?.Clear();
+
+            if (gameOverPanel != null)
+                gameOverPanel.SetActive(false);
+
+            if (gameplayHud != null)
+                gameplayHud.SetActive(true);
+
+            if (livesDisplay != null)
+                livesDisplay.gameObject.SetActive(true);
+
+            RefreshMonetizationButtons();
+        }
+
+        private void RefreshMonetizationButtons()
+        {
+            bool adsRemoved = MonetizationSettings.HasRemovedAds;
+            var game = GameManager.Instance;
+            bool canRevive = game != null && !game.isRevived && !adsRemoved;
+            bool rewardedReady = AdManager.Instance == null || AdManager.Instance.IsRewardedReady;
+
+            if (reviveAdButton != null)
+                reviveAdButton.gameObject.SetActive(canRevive && rewardedReady);
+
+            if (settingsButton != null)
+                settingsButton.gameObject.SetActive(!adsRemoved);
+
+            RefreshSettingsPanel();
+            RefreshGameOverLayout();
+        }
+
+        private void RefreshGameOverLayout()
+        {
+            bool showRevive = reviveAdButton != null && reviveAdButton.gameObject.activeSelf;
+            const float reviveY = -70f;
+            const float restartWithReviveY = -195f;
+            const float restartSoloY = -90f;
+
+            if (reviveAdButton != null)
+            {
+                var reviveRect = reviveAdButton.GetComponent<RectTransform>();
+                if (reviveRect != null)
+                    reviveRect.anchoredPosition = new Vector2(0f, reviveY);
+            }
+
+            if (restartButton != null)
+            {
+                var restartRect = restartButton.GetComponent<RectTransform>();
+                if (restartRect != null)
+                    restartRect.anchoredPosition = new Vector2(0f, showRevive ? restartWithReviveY : restartSoloY);
+            }
+        }
+
+        private void RefreshSettingsPanel()
+        {
+            bool adsRemoved = MonetizationSettings.HasRemovedAds;
+            var price = IAPManager.Instance != null
+                ? IAPManager.Instance.GetRemoveAdsPriceString()
+                : UITexts.RemoveAdsPriceFallback;
+
+            const float btnHeight = 72f;
+            const float btnGap = 14f;
+            const float primaryWidth = 480f;
+            var primarySize = new Vector2(primaryWidth, btnHeight);
+            const float purchaseY = -8f;
+            const float restoreY = purchaseY - btnHeight * 0.5f - btnGap - btnHeight * 0.5f;
+            const float closeY = restoreY - btnHeight * 0.5f - btnGap - btnHeight * 0.5f;
+
+            if (settingsPriceText != null)
+            {
+                settingsPriceText.text = price;
+                settingsPriceText.gameObject.SetActive(!adsRemoved);
+            }
+
+            if (settingsRemoveAdsButton != null)
+            {
+                NeonCrystalUI.ApplySettingsPurchaseButtonVisual(
+                    settingsRemoveAdsButton,
+                    primarySize,
+                    adsRemoved,
+                    price,
+                    fontSize: 32);
+
+                var purchaseRect = settingsRemoveAdsButton.GetComponent<RectTransform>();
+                if (purchaseRect != null)
+                    purchaseRect.anchoredPosition = new Vector2(0f, purchaseY);
+            }
+
+            if (settingsRestoreButton != null)
+                settingsRestoreButton.gameObject.SetActive(!adsRemoved);
+
+            if (settingsCloseButton != null)
+            {
+                var closeRect = settingsCloseButton.GetComponent<RectTransform>();
+                if (closeRect != null)
+                    closeRect.anchoredPosition = new Vector2(0f, adsRemoved ? restoreY : closeY);
+            }
         }
 
         private void ShowSpeedUpToast()
@@ -420,6 +723,44 @@ namespace PopDash
 
         private void OnRestartClicked()
         {
+            var game = GameManager.Instance;
+            bool showInterstitial = game != null && !game.isRevived && !MonetizationSettings.HasRemovedAds;
+
+            if (showInterstitial && AdManager.Instance != null)
+            {
+                SetRestartButtonLoading(true);
+                AdManager.Instance.ShowInterstitial(
+                    () =>
+                    {
+                        SetRestartButtonLoading(false);
+                        FinishRestart();
+                    },
+                    () =>
+                    {
+                        SetRestartButtonLoading(false);
+                        ShowToast(UITexts.AdUnavailable, rainbow: false);
+                        FinishRestart();
+                    });
+                return;
+            }
+
+            FinishRestart();
+        }
+
+        private void SetRestartButtonLoading(bool loading)
+        {
+            if (restartButton == null)
+                return;
+
+            restartButton.interactable = !loading;
+
+            var label = restartButton.GetComponentInChildren<TextMeshProUGUI>();
+            if (label != null)
+                label.text = loading ? UITexts.LoadingAd : UITexts.RestartButton;
+        }
+
+        private void FinishRestart()
+        {
             if (gameOverPanel != null)
                 gameOverPanel.SetActive(false);
 
@@ -427,6 +768,114 @@ namespace PopDash
                 newHighScoreText.gameObject.SetActive(false);
 
             GameManager.Instance?.RestartGame();
+        }
+
+        private void OnReviveAdClicked()
+        {
+            if (GameManager.Instance == null || GameManager.Instance.isRevived)
+                return;
+
+            if (reviveAdButton != null)
+                reviveAdButton.interactable = false;
+
+            screenFlash?.Clear();
+
+            if (AdManager.Instance != null)
+                AdManager.Instance.ShowRewardedVideo(null);
+            else
+                GameManager.Instance.RevivePlayer();
+        }
+
+        private void OnSettingsClicked()
+        {
+            if (settingsPanel == null)
+                return;
+
+            settingsPanel.SetActive(true);
+            settingsPanel.transform.SetAsLastSibling();
+            RefreshSettingsPanel();
+        }
+
+        private void OnSettingsCloseClicked()
+        {
+            if (settingsPanel != null)
+                settingsPanel.SetActive(false);
+        }
+
+        private void OnSettingsRemoveAdsClicked()
+        {
+            if (MonetizationSettings.HasRemovedAds)
+                return;
+
+            if (IAPManager.Instance == null)
+            {
+                ShowToast(UITexts.StoreUnavailable, rainbow: false);
+                return;
+            }
+
+            if (IAPManager.Instance.IsPurchaseInProgress)
+                return;
+
+            IAPManager.Instance.BuyRemoveAds();
+        }
+
+        private void OnPurchaseFlowStarted()
+        {
+            SetPurchaseLoadingVisible(true);
+            SetSettingsButtonsInteractable(false);
+        }
+
+        private void OnPurchaseFlowSucceeded()
+        {
+            SetPurchaseLoadingVisible(false);
+            SetSettingsButtonsInteractable(true);
+            RefreshMonetizationButtons();
+
+            if (settingsPanel != null)
+                settingsPanel.SetActive(false);
+
+            ShowToast(UITexts.PurchaseSucceeded, rainbow: false);
+        }
+
+        private void OnPurchaseFlowFailed(string message)
+        {
+            SetPurchaseLoadingVisible(false);
+            SetSettingsButtonsInteractable(true);
+
+            if (!string.IsNullOrEmpty(message))
+                ShowToast(message, rainbow: false);
+        }
+
+        private void SetPurchaseLoadingVisible(bool visible)
+        {
+            if (purchaseLoadingPanel == null)
+                return;
+
+            purchaseLoadingPanel.SetActive(visible);
+            if (visible)
+                purchaseLoadingPanel.transform.SetAsLastSibling();
+        }
+
+        private void SetSettingsButtonsInteractable(bool interactable)
+        {
+            if (settingsRemoveAdsButton != null)
+                settingsRemoveAdsButton.interactable = interactable;
+
+            if (settingsRestoreButton != null)
+                settingsRestoreButton.interactable = interactable;
+
+            if (settingsCloseButton != null)
+                settingsCloseButton.interactable = interactable;
+        }
+
+        private void OnRestorePurchasesClicked()
+        {
+            IAPManager.Instance?.RestorePurchases();
+        }
+
+        private void OnPrivacyPolicyClicked()
+        {
+            Application.OpenURL(MonetizationSettings.PrivacyPolicyUrl);
         }
 
         private void OnSoundToggleClicked()

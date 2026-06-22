@@ -104,6 +104,8 @@ namespace PopDash
 
             if (_colorNameText != null)
             {
+                _colorNameText.enableWordWrapping = false;
+                _colorNameText.fontSize = 48;
                 _colorNameText.text = colorName.ToUpperInvariant();
                 NeonCrystalUI.SetTextGlowColor(_colorNameText, color);
             }
@@ -129,7 +131,10 @@ namespace PopDash
 
             if (_colorNameText != null)
             {
-                _colorNameText.text = $"{firstName.ToUpperInvariant()} → {secondName.ToUpperInvariant()}";
+                _colorNameText.enableWordWrapping = false;
+                _colorNameText.fontSize = 40;
+                _colorNameText.text =
+                    $"{firstName.ToUpperInvariant()}\u00A0→\u00A0{secondName.ToUpperInvariant()}";
                 NeonCrystalUI.SetTextGlowColor(_colorNameText, activeStep == 0 ? first : second);
             }
 
