@@ -728,19 +728,26 @@ namespace PopDash
 
             if (showInterstitial && AdManager.Instance != null)
             {
-                SetRestartButtonLoading(true);
-                AdManager.Instance.ShowInterstitial(
-                    () =>
-                    {
-                        SetRestartButtonLoading(false);
-                        FinishRestart();
-                    },
-                    () =>
-                    {
-                        SetRestartButtonLoading(false);
-                        ShowToast(UITexts.AdUnavailable, rainbow: false);
-                        FinishRestart();
-                    });
+                if (AdManager.Instance.IsInterstitialReady)
+                {
+                    SetRestartButtonLoading(true);
+                    AdManager.Instance.ShowInterstitial(
+                        () =>
+                        {
+                            SetRestartButtonLoading(false);
+                            FinishRestart();
+                        },
+                        () =>
+                        {
+                            SetRestartButtonLoading(false);
+                            FinishRestart();
+                        });
+                }
+                else
+                {
+                    FinishRestart();
+                }
+
                 return;
             }
 

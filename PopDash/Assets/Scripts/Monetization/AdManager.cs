@@ -50,16 +50,25 @@ namespace PopDash
         private void Start()
         {
 #if GOOGLE_MOBILE_ADS && UNITY_IOS
+            StartCoroutine(InitializeAdsAfterAtt());
+#else
+            Debug.Log("[AdManager] AdMob stub active — mock ad UI will show in Play mode. Install Google Mobile Ads SDK + GOOGLE_MOBILE_ADS for real iOS ads.");
+#endif
+        }
+
+#if GOOGLE_MOBILE_ADS && UNITY_IOS
+        private IEnumerator InitializeAdsAfterAtt()
+        {
+            yield return IosAppTrackingTransparency.RequestIfNeeded();
+
             Debug.Log($"[AdManager] {MonetizationSettings.ActiveAdModeLabel} | App ID: {MonetizationSettings.ActiveAdMobAppId}");
             MobileAds.Initialize(_ =>
             {
                 LoadInterstitial();
                 LoadRewardedVideo();
             });
-#else
-            Debug.Log("[AdManager] AdMob stub active — mock ad UI will show in Play mode. Install Google Mobile Ads SDK + GOOGLE_MOBILE_ADS for real iOS ads.");
-#endif
         }
+#endif
 
         private void OnDestroy()
         {
@@ -178,7 +187,7 @@ namespace PopDash
 
             LoadInterstitial();
 
-            const float maxWaitSeconds = 12f;
+            const float maxWaitSeconds = 2f;
             const float pollSeconds = 0.25f;
             float waited = 0f;
             float nextReloadAt = 2f;
